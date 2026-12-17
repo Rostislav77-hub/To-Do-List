@@ -1,0 +1,244 @@
+/* =========================================
+   МОБИЛЬНЫЙ ИНТЕРФЕЙС (body.device-mobile)
+   Компактная шапка + свайпаемые теги + нижний таб-бар
+   ========================================= */
+
+body.device-mobile .app-main {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: max(22px, env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom));
+}
+
+body.device-mobile .page {
+  width: 100%;
+  max-width: 520px;
+}
+
+body.device-mobile .app {
+  width: 100%;
+}
+
+body.device-mobile header {
+  margin-bottom: 22px;
+}
+
+body.device-mobile header h1 {
+  font-size: clamp(1.9rem, 7vw, 2.4rem);
+}
+
+body.device-mobile .stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+
+body.device-mobile .stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 0.74rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+
+body.device-mobile .stat strong {
+  font-size: 1rem;
+}
+
+/* Компактная строка ввода под палец на мобильном */
+body.device-mobile .input-row {
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+body.device-mobile .tag-pick-btn {
+  padding: 0 12px;
+}
+
+body.device-mobile .tag-pick-btn:not(.has-tag) #tag-pick-label {
+  display: none;
+}
+
+body.device-mobile .add-btn {
+  width: 46px;
+  padding: 0;
+}
+
+body.device-mobile .add-btn .add-btn-text {
+  display: none;
+}
+
+/* Сегментированные фильтры */
+body.device-mobile .filters {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+body.device-mobile .filter-btn {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 9px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+body.device-mobile .filter-btn.active {
+  background: var(--border);
+  color: var(--text);
+}
+
+/* Горизонтальная лента тегов на телефоне */
+body.device-mobile .tag-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 2px 0;
+}
+
+body.device-mobile .tag-filters::-webkit-scrollbar {
+  display: none;
+}
+
+body.device-mobile .tag-filters:empty {
+  display: none;
+}
+
+body.device-mobile .tag-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px;
+  border-radius: 20px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #fff;
+  opacity: 0.65;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: opacity 0.2s, transform 0.15s;
+}
+
+body.device-mobile .tag-filter-btn.active {
+  opacity: 1;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Карточки задач под тач */
+body.device-mobile .todo-item {
+  padding: 14px;
+  gap: 12px;
+}
+
+body.device-mobile .todo-item:active {
+  transform: scale(0.99);
+}
+
+body.device-mobile .check-btn {
+  width: 24px;
+  height: 24px;
+}
+
+body.device-mobile .del-btn {
+  width: 34px;
+  height: 34px;
+  opacity: 0.75;
+}
+
+/* Настройки одной колонкой */
+body.device-mobile .settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+body.device-mobile .settings-section {
+  padding: 16px;
+}
+
+/* Авторизация на узких экранах */
+body.device-mobile .auth-card {
+  padding: 28px 22px;
+  border-radius: 20px;
+}
+
+body.device-mobile .auth-tab {
+  font-size: 0.78rem;
+}
+
+/* Нижняя панель навигации со стеклянным эффектом */
+body.device-mobile .bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--border);
+  padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+}
+
+body.device-mobile .bottom-nav .nav-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  padding: 6px 0;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+body.device-mobile .bottom-nav .nav-btn.active {
+  color: var(--accent);
+}
+
+body.device-mobile .bottom-nav .nav-btn svg {
+  transition: transform 0.2s;
+}
+
+body.device-mobile .bottom-nav .nav-btn.active svg {
+  transform: scale(1.1);
+}
+
+/* Модалки на телефоне выезжают снизу как bottom-sheet */
+body.device-mobile .modal-overlay {
+  align-items: flex-end;
+  padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+}
+
+body.device-mobile .modal-card {
+  padding: 24px 20px;
+  border-radius: 22px;
+}

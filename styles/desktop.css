@@ -1,0 +1,370 @@
+/* =========================================
+   ДЕСКТОПНЫЙ ИНТЕРФЕЙС (body.device-desktop)
+   Боковая панель + широкое рабочее пространство
+   ========================================= */
+
+body.device-desktop .app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* Левая боковая панель */
+body.device-desktop .desktop-sidebar {
+  width: 276px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  padding: 24px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  z-index: 20;
+}
+
+body.device-desktop .sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+
+body.device-desktop .sidebar-logo {
+  font-family: "Playfair Display", serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+body.device-desktop .sidebar-logo span {
+  color: var(--accent);
+}
+
+body.device-desktop .sidebar-theme-btn {
+  width: 36px;
+  height: 36px;
+  box-shadow: none;
+}
+
+body.device-desktop .sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+body.device-desktop .sidebar-tags-section {
+  flex: 1;
+  min-height: 0;
+}
+
+body.device-desktop .sidebar-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 6px;
+}
+
+body.device-desktop .sidebar-section-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 8px 6px;
+}
+
+body.device-desktop .sidebar-section-header .sidebar-section-title {
+  padding: 0;
+}
+
+body.device-desktop .sidebar-add-tag {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+body.device-desktop .sidebar-add-tag:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(232, 168, 56, 0.1);
+}
+
+body.device-desktop .sidebar-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+}
+
+body.device-desktop .sidebar-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+body.device-desktop .sidebar-item-left span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.device-desktop .sidebar-item:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+body.device-desktop .sidebar-item.active {
+  background: rgba(232, 168, 56, 0.12);
+  border-color: rgba(232, 168, 56, 0.3);
+  color: var(--accent);
+}
+
+body.device-desktop .sidebar-badge {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+body.device-desktop .sidebar-item.active .sidebar-badge {
+  background: rgba(232, 168, 56, 0.18);
+  border-color: rgba(232, 168, 56, 0.35);
+  color: var(--accent);
+}
+
+body.device-desktop .sidebar-tags-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+body.device-desktop .sidebar-tags-empty {
+  font-size: 0.8rem;
+  color: var(--muted);
+  opacity: 0.7;
+  padding: 6px 10px;
+}
+
+body.device-desktop .sidebar-tag-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+body.device-desktop .sidebar-footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+body.device-desktop .sidebar-user-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+body.device-desktop .sidebar-user-card:hover {
+  border-color: var(--accent);
+}
+
+body.device-desktop .sidebar-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #0f0e17;
+  font-family: "Playfair Display", serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+body.device-desktop .sidebar-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+body.device-desktop .sidebar-user-email {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.device-desktop .sidebar-user-status {
+  font-size: 0.7rem;
+  color: var(--green);
+}
+
+body.device-desktop .sidebar-user-status.is-guest {
+  color: var(--muted);
+}
+
+/* Основная рабочая область ПК */
+body.device-desktop .app-main {
+  flex: 1;
+  min-width: 0;
+  padding: 44px 48px 56px;
+  display: flex;
+  justify-content: center;
+}
+
+body.device-desktop .page {
+  width: 100%;
+  max-width: 860px;
+}
+
+body.device-desktop .app {
+  width: 100%;
+}
+
+body.device-desktop header {
+  margin-bottom: 28px;
+}
+
+body.device-desktop header h1 {
+  font-size: 2.35rem;
+}
+
+body.device-desktop .desktop-active-tag-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+body.device-desktop .clear-tag-filter-btn {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.74rem;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+body.device-desktop .clear-tag-filter-btn:hover {
+  border-color: var(--accent2);
+  color: var(--accent2);
+}
+
+body.device-desktop .stats {
+  gap: 12px;
+  margin-top: 16px;
+}
+
+body.device-desktop .stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+body.device-desktop .input-row {
+  margin-bottom: 22px;
+}
+
+body.device-desktop .todo-item {
+  padding: 15px 18px;
+  border-radius: 15px;
+}
+
+body.device-desktop .todo-item:hover {
+  background: var(--surface-hover);
+}
+
+body.device-desktop .todo-bottom-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+body.device-desktop .del-btn {
+  opacity: 0.32;
+}
+
+body.device-desktop .todo-item:hover .del-btn,
+body.device-desktop .del-btn:focus-visible {
+  opacity: 1;
+}
+
+/* Двухколоночная сетка настроек на ПК */
+body.device-desktop .settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+body.device-desktop .settings-section-wide {
+  grid-column: 1 / -1;
+}
+
+body.device-desktop .tags-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+body.device-desktop .tags-empty {
+  grid-column: 1 / -1;
+}
+
+/* Модалки на ПК по центру */
+body.device-desktop .modal-overlay {
+  align-items: center;
+}

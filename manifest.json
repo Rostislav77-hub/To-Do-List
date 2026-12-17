@@ -5,7 +5,6 @@
   "start_url": "/To-Do-List/",
   "scope": "/To-Do-List/",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#0f0e17",
   "theme_color": "#e8a838",
   "icons": [

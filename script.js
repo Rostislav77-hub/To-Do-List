@@ -1,3 +1,55 @@
+// ==========================================
+// 1. ОПРЕДЕЛЕНИЕ УСТРОЙСТВА (ПК / ТЕЛЕФОН)
+// ==========================================
+const DeviceManager = {
+  DESKTOP_MIN_WIDTH: 900,
+  current: "mobile",
+  listeners: [],
+
+  detect() {
+    // Смартфоны остаются в мобильном интерфейсе даже в горизонтальной ориентации
+    const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    const shortSide = Math.min(window.innerWidth, window.innerHeight);
+    if (isCoarsePointer && shortSide < 600) {
+      return "mobile";
+    }
+    return window.innerWidth >= this.DESKTOP_MIN_WIDTH ? "desktop" : "mobile";
+  },
+
+  apply() {
+    const next = this.detect();
+    const changed = next !== this.current;
+    this.current = next;
+
+    document.body.classList.toggle("device-desktop", next === "desktop");
+    document.body.classList.toggle("device-mobile", next === "mobile");
+    document.body.dataset.device = next;
+
+    if (changed) {
+      this.listeners.forEach(fn => fn(next));
+    }
+  },
+
+  isDesktop() {
+    return this.current === "desktop";
+  },
+
+  onChange(fn) {
+    this.listeners.push(fn);
+  },
+
+  init() {
+    this.apply();
+    window.addEventListener("resize", () => this.apply());
+    window.addEventListener("orientationchange", () => this.apply());
+  }
+};
+
+DeviceManager.init();
+
+// ==========================================
+// 2. ЕДИНЫЙ СЛОЙ ХРАНЕНИЯ ДАННЫХ (DataStore)
+// ==========================================
 const hasCloud = typeof window.fbAuth !== "undefined" && typeof window.fbDb !== "undefined";
 
 function userTodosRef(userId) {
@@ -166,7 +218,7 @@ const DataStore = {
 };
 
 // ==========================================
-// 2. DOM-ЭЛЕМЕНТЫ И СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+// 3. DOM-ЭЛЕМЕНТЫ И СОСТОЯНИЕ ПРИЛОЖЕНИЯ
 // ==========================================
 const loadingScreen = document.getElementById("loading-screen");
 const authScreen = document.getElementById("auth-screen");
@@ -192,11 +244,22 @@ const navBtns = document.querySelectorAll(".nav-btn");
 const pageTasks = document.getElementById("page-tasks");
 const pageSettings = document.getElementById("page-settings");
 const themeBtns = document.querySelectorAll(".theme-btn");
-const layoutBtns = document.querySelectorAll(".layout-btn");
 const settingsLogoutBtn = document.getElementById("settings-logout-btn");
+
+// Элементы десктопного сайдбара
+const desktopViewTitle = document.getElementById("desktop-view-title");
+const desktopActiveTagBar = document.getElementById("desktop-active-tag-bar");
+const desktopActiveTagPill = document.getElementById("desktop-active-tag-pill");
+const sidebarCountActive = document.getElementById("sidebar-count-active");
+const sidebarCountAll = document.getElementById("sidebar-count-all");
+const sidebarCountDone = document.getElementById("sidebar-count-done");
+const sidebarAvatar = document.getElementById("sidebar-avatar");
+const sidebarUserEmail = document.getElementById("sidebar-user-email");
+const sidebarUserStatus = document.getElementById("sidebar-user-status");
 
 let todos = [];
 let tags = [];
+let activePage = "tasks";
 let activeFilter = "active";
 let activeTagFilter = null;
 let selectedTagId = null;
@@ -213,7 +276,7 @@ let unsubTodos = null;
 let unsubTags = null;
 
 // ==========================================
-// 3. ТЕМА, ИНТЕРФЕЙС (ПК/МОБАЙЛ) И НАВИГАЦИЯ
+// 4. ТЕМА ОФОРМЛЕНИЯ И НАВИГАЦИЯ
 // ==========================================
 function applyTheme(theme) {
   const root = document.documentElement;
@@ -228,48 +291,43 @@ function applyTheme(theme) {
   themeBtns.forEach(b => b.classList.toggle("active", b.dataset.theme === theme));
   localStorage.setItem("theme", theme);
 
-  const iconSun = document.querySelector(".icon-sun");
-  const iconMoon = document.querySelector(".icon-moon");
-  if (iconSun && iconMoon) {
-    iconSun.classList.toggle("hidden", actualTheme !== "dark");
-    iconMoon.classList.toggle("hidden", actualTheme === "dark");
-  }
-}
-
-function applyLayout(layout) {
-  document.body.classList.remove("layout-pc", "layout-mobile");
-  document.body.classList.add(`layout-${layout}`);
-  layoutBtns.forEach(btn => btn.classList.toggle("active", btn.dataset.layout === layout));
-  localStorage.setItem("app_layout", layout);
+  document.querySelectorAll(".icon-sun").forEach(el => {
+    el.classList.toggle("hidden", actualTheme !== "dark");
+  });
+  document.querySelectorAll(".icon-moon").forEach(el => {
+    el.classList.toggle("hidden", actualTheme === "dark");
+  });
 }
 
 const savedTheme = localStorage.getItem("theme") || "dark";
-const savedLayout = localStorage.getItem("app_layout") || "mobile";
 applyTheme(savedTheme);
-applyLayout(savedLayout);
 
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   if (localStorage.getItem("theme") === "system") applyTheme("system");
 });
 
 themeBtns.forEach(btn => btn.addEventListener("click", () => applyTheme(btn.dataset.theme)));
-layoutBtns.forEach(btn => btn.addEventListener("click", () => applyLayout(btn.dataset.layout)));
 
-document.getElementById("quick-theme-toggle")?.addEventListener("click", () => {
-  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-  applyTheme(isDark ? "light" : "dark");
+document.querySelectorAll(".theme-toggle-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    applyTheme(isDark ? "light" : "dark");
+  });
 });
 
 function showPage(page) {
+  activePage = page;
   pageTasks.classList.toggle("hidden", page !== "tasks");
   pageSettings.classList.toggle("hidden", page !== "settings");
   navBtns.forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  updateFilterUI();
 }
 
 navBtns.forEach(btn => btn.addEventListener("click", () => showPage(btn.dataset.page)));
+document.getElementById("sidebar-user-card")?.addEventListener("click", () => showPage("settings"));
 
 // ==========================================
-// 4. PWA И УСТАНОВКА ПРИЛОЖЕНИЯ
+// 5. PWA И УСТАНОВКА ПРИЛОЖЕНИЯ
 // ==========================================
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
 const isInStandaloneMode = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
@@ -325,7 +383,7 @@ document.getElementById("modal-close-btn").addEventListener("click", () => {
 });
 
 // ==========================================
-// 5. АВТОРИЗАЦИЯ И ГОСТЕВОЙ РЕЖИМ (FIREBASE)
+// 6. АВТОРИЗАЦИЯ И ГОСТЕВОЙ РЕЖИМ (FIREBASE)
 // ==========================================
 const guestWarningModal = document.getElementById("guest-warning-modal");
 const guestContinueBtn = document.getElementById("guest-continue-btn");
@@ -376,24 +434,44 @@ async function syncGuestDataToCloud(userId) {
   }
 }
 
-async function showApp(user) {
-  unsubscribeRealtime();
-  currentUser = isGuest ? null : user;
-
+function updateUserUI(user) {
   document.getElementById("account-ui-authorized")?.classList.toggle("hidden", isGuest);
   document.getElementById("account-ui-guest")?.classList.toggle("hidden", !isGuest);
 
   if (!isGuest && user) {
     const email = user.email || user.displayName || "Пользователь";
-    document.getElementById("account-avatar").textContent = email.charAt(0).toUpperCase();
+    const initial = email.charAt(0).toUpperCase();
+    document.getElementById("account-avatar").textContent = initial;
     document.getElementById("settings-user-email").textContent = email;
+
+    if (sidebarAvatar) sidebarAvatar.textContent = initial;
+    if (sidebarUserEmail) sidebarUserEmail.textContent = email;
+    if (sidebarUserStatus) {
+      sidebarUserStatus.textContent = "Firebase • онлайн";
+      sidebarUserStatus.classList.remove("is-guest");
+    }
+  } else {
+    if (sidebarAvatar) sidebarAvatar.textContent = "Г";
+    if (sidebarUserEmail) sidebarUserEmail.textContent = "Гость";
+    if (sidebarUserStatus) {
+      sidebarUserStatus.textContent = "Локальный режим";
+      sidebarUserStatus.classList.add("is-guest");
+    }
+  }
+}
+
+async function showApp(user) {
+  unsubscribeRealtime();
+  currentUser = isGuest ? null : user;
+  updateUserUI(user);
+
+  if (!isGuest && user) {
     await syncGuestDataToCloud(user.uid);
   }
 
   authScreen.classList.add("hidden");
   appScreen.classList.remove("hidden");
   showPage("tasks");
-  updateFilterUI();
 
   if (!isGuest && hasCloud && user) {
     subscribeRealtime(user.uid);
@@ -504,7 +582,11 @@ authSubmit.addEventListener("click", async () => {
 });
 
 authGoogle.addEventListener("click", async () => {
-  if (!hasCloud) return;
+  if (!hasCloud) {
+    authError.style.color = "var(--accent2)";
+    authError.textContent = "Firebase не загрузился. Проверьте подключение или отключите блокировщик.";
+    return;
+  }
   authError.textContent = "";
   const provider = new firebase.auth.GoogleAuthProvider();
   try {
@@ -553,7 +635,6 @@ settingsLogoutBtn.addEventListener("click", async () => {
 });
 
 if (hasCloud) {
-  // Обработка возврата после signInWithRedirect (если сработал fallback)
   window.fbAuth.getRedirectResult().catch((error) => {
     const msg = translateAuthError(error);
     if (msg) {
@@ -602,7 +683,7 @@ eyeBtn.addEventListener("click", () => {
 });
 
 // ==========================================
-// 6. РАБОТА С ЗАДАЧАМИ И REALTIME-СИНХРОНИЗАЦИЯ
+// 7. РАБОТА С ЗАДАЧАМИ И REALTIME-СИНХРОНИЗАЦИЯ
 // ==========================================
 function subscribeRealtime(userId) {
   unsubscribeRealtime();
@@ -624,6 +705,7 @@ function subscribeRealtime(userId) {
     .onSnapshot(
       (snap) => {
         todos = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderTagFilters();
         render();
       },
       (err) => console.error("Realtime todos error:", err)
@@ -632,6 +714,7 @@ function subscribeRealtime(userId) {
 
 async function loadTodos() {
   todos = await DataStore.fetchTodos(isGuest, currentUser?.uid);
+  renderTagFilters();
   render();
 }
 
@@ -643,6 +726,7 @@ async function insertTodo(text) {
   const created = await DataStore.createTodo(text, tagToAttach, isGuest, currentUser?.uid);
   if (created && isGuest) {
     todos = DataStore.getLocalTodos();
+    renderTagFilters();
     render();
   }
 }
@@ -661,15 +745,45 @@ function escapeHtml(s) {
 const iconCreated = `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><circle cx="5.5" cy="5.5" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 3v2.5l1.5 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
 const iconDone = `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M1.5 6l3 3 5-5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
+function updateDesktopHeader() {
+  if (!desktopViewTitle) return;
+  const titles = {
+    active: 'Активные <span>задачи</span>',
+    all: 'Все <span>задачи</span>',
+    done: 'Выполненные <span>задачи</span>'
+  };
+  desktopViewTitle.innerHTML = titles[activeFilter] || titles.active;
+
+  if (desktopActiveTagBar && desktopActiveTagPill) {
+    const activeTag = activeTagFilter ? tags.find(t => t.id === activeTagFilter) : null;
+    if (activeTag) {
+      desktopActiveTagPill.textContent = `${activeTag.emoji || ""} ${activeTag.name}`.trim();
+      desktopActiveTagPill.style.background = activeTag.color;
+      desktopActiveTagBar.classList.remove("hidden");
+    } else {
+      desktopActiveTagBar.classList.add("hidden");
+    }
+  }
+}
+
 function render() {
   let visible = todos.filter(t => activeFilter === "all" ? true : activeFilter === "done" ? t.done : !t.done);
   if (activeTagFilter) visible = visible.filter(t => t.tag_id === activeTagFilter);
 
   const total = todos.length;
   const done = todos.filter(t => t.done).length;
+  const left = total - done;
+
   statTotal.textContent = total;
   statDone.textContent = done;
-  statLeft.textContent = total - done;
+  statLeft.textContent = left;
+
+  if (sidebarCountAll) sidebarCountAll.textContent = total;
+  if (sidebarCountDone) sidebarCountDone.textContent = done;
+  if (sidebarCountActive) sidebarCountActive.textContent = left;
+
+  updateDesktopHeader();
+
   clearBtn.disabled = done === 0;
   footerMsg.textContent = total ? `${done} из ${total} выполнено` : "";
 
@@ -678,7 +792,13 @@ function render() {
   if (visible.length === 0) {
     const li = document.createElement("li");
     li.className = "empty";
-    const msg = activeFilter === "done" ? "Нет выполненных задач" : activeFilter === "active" ? "Все задачи выполнены 🎉" : "Список пуст. Добавьте задачу!";
+    const msg = activeTagFilter
+      ? "По выбранному тегу задач нет"
+      : activeFilter === "done"
+        ? "Нет выполненных задач"
+        : activeFilter === "active"
+          ? "Все задачи выполнены 🎉"
+          : "Список пуст. Добавьте задачу!";
     li.innerHTML = `<span class="icon">✦</span>${msg}`;
     list.appendChild(li);
     return;
@@ -694,13 +814,13 @@ function render() {
     const next = Math.min(remaining, 5);
     loadMore.innerHTML = `
       <div class="load-more-row">
-        <button class="load-more-btn">
+        <button class="load-more-btn" type="button">
           Показать ещё ${next}
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M2 5l5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </button>
-        <button class="show-all-btn">Показать все (${remaining})</button>
+        <button class="show-all-btn" type="button">Показать все (${remaining})</button>
       </div>
     `;
     loadMore.querySelector(".load-more-btn").addEventListener("click", () => {
@@ -723,12 +843,12 @@ function createItem(todo) {
   const tag = todo.tag_id ? tags.find(t => t.id === todo.tag_id) : null;
   const tagHtml = tag
     ? `<span class="tag-pill item-tag-pill" data-todo-id="${todo.id}" style="background:${tag.color};cursor:pointer">${tag.emoji || ""} ${escapeHtml(tag.name)}</span>`
-    : `<button class="add-tag-to-item" data-todo-id="${todo.id}">+ тег</button>`;
+    : `<button class="add-tag-to-item" data-todo-id="${todo.id}" type="button">+ тег</button>`;
 
   const doneDateHtml = todo.done_at ? `<span class="todo-date date-done">${iconDone} Выполнено: ${formatDate(todo.done_at)}</span>` : "";
 
   li.innerHTML = `
-    <button class="check-btn" title="Отметить выполненным">
+    <button class="check-btn" title="Отметить выполненным" type="button">
       <svg width="11" height="9" viewBox="0 0 11 9" fill="none"><path d="M1 4l3.5 3.5L10 1" stroke="#0f0e17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
     <div class="todo-body">
@@ -741,7 +861,7 @@ function createItem(todo) {
         </div>
       </div>
     </div>
-    <button class="del-btn" title="Удалить">
+    <button class="del-btn" title="Удалить" type="button">
       <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M2 2l11 11M13 2L2 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </button>
   `;
@@ -762,7 +882,10 @@ function createItem(todo) {
 
 async function updateTodoTag(todoId, tagId) {
   todos = todos.map(t => t.id === todoId ? { ...t, tag_id: tagId } : t);
-  if (isGuest) render();
+  if (isGuest) {
+    renderTagFilters();
+    render();
+  }
   await DataStore.updateTodo(todoId, { tag_id: tagId }, isGuest, todos, currentUser?.uid);
 }
 
@@ -776,17 +899,17 @@ function openItemTagPicker(todo, anchor) {
     dropdown.innerHTML = `<span style="font-size:.75rem;color:var(--muted);padding:4px 8px;">Сначала создайте теги в Настройках</span>`;
   } else {
     dropdown.innerHTML = `
-      <button class="tag-pill-pick no-tag" data-pick="null">✕ Без тега</button>
+      <button class="tag-pill-pick no-tag" data-pick="null" type="button">✕ Без тега</button>
       ${tags.map(t => `
         <button class="tag-pill-pick ${todo.tag_id === t.id ? "selected" : ""}"
           data-pick="${t.id}"
           style="background:${t.color}"
+          type="button"
         >${t.emoji || ""} ${escapeHtml(t.name)}</button>
       `).join("")}
     `;
   }
 
-  anchor.parentElement.style.position = "relative";
   anchor.parentElement.appendChild(dropdown);
 
   dropdown.querySelectorAll(".tag-pill-pick").forEach(btn => {
@@ -825,7 +948,10 @@ async function toggleDone(todo) {
   const nowDone = !todo.done;
   const doneAt = nowDone ? new Date().toISOString() : null;
   todos = todos.map(t => t.id === todo.id ? { ...t, done: nowDone, done_at: doneAt } : t);
-  if (isGuest) render();
+  if (isGuest) {
+    renderTagFilters();
+    render();
+  }
   await DataStore.updateTodo(todo.id, { done: nowDone, done_at: doneAt }, isGuest, todos, currentUser?.uid);
 }
 
@@ -833,7 +959,10 @@ async function deleteItem(li, id) {
   li.classList.add("removing");
   li.addEventListener("animationend", async () => {
     todos = todos.filter(t => t.id !== id);
-    if (isGuest) render();
+    if (isGuest) {
+      renderTagFilters();
+      render();
+    }
     await DataStore.removeTodo(id, isGuest, todos, currentUser?.uid);
   }, { once: true });
 }
@@ -841,21 +970,38 @@ async function deleteItem(li, id) {
 async function clearDone() {
   const doneIds = todos.filter(t => t.done).map(t => t.id);
   todos = todos.filter(t => !t.done);
-  if (isGuest) render();
+  if (isGuest) {
+    renderTagFilters();
+    render();
+  }
   await DataStore.clearCompletedTodos(doneIds, isGuest, todos, currentUser?.uid);
 }
 
 function updateFilterUI() {
-  filterBtns.forEach(b => b.classList.toggle("active", b.dataset.filter === activeFilter));
+  filterBtns.forEach(b => {
+    const isDesktopSidebarBtn = b.classList.contains("sidebar-item");
+    const shouldBeActive = b.dataset.filter === activeFilter && (!isDesktopSidebarBtn || activePage === "tasks");
+    b.classList.toggle("active", shouldBeActive);
+  });
 }
 
 filterBtns.forEach(btn => {
   btn.addEventListener("click", () => {
     activeFilter = btn.dataset.filter;
     visibleCount = 10;
-    updateFilterUI();
+    if (activePage !== "tasks") {
+      showPage("tasks");
+    } else {
+      updateFilterUI();
+    }
     render();
   });
+});
+
+document.getElementById("clear-tag-filter-btn")?.addEventListener("click", () => {
+  activeTagFilter = null;
+  renderTagFilters();
+  render();
 });
 
 document.addEventListener("keydown", (e) => {
@@ -866,7 +1012,7 @@ input.addEventListener("keydown", (e) => { if (e.key === "Enter") addTodo(); });
 clearBtn.addEventListener("click", clearDone);
 
 // ==========================================
-// 7. УПРАВЛЕНИЕ ТЕГАМИ
+// 8. УПРАВЛЕНИЕ ТЕГАМИ (ПК САЙДБАР + МОБИЛЬНЫЕ ЧИПЫ)
 // ==========================================
 async function loadTags() {
   tags = await DataStore.fetchTags(isGuest, currentUser?.uid);
@@ -874,27 +1020,64 @@ async function loadTags() {
   renderTagsList();
 }
 
-function renderTagFilters() {
-  const container = document.getElementById("tag-filters");
-  if (!tags.length) {
-    container.innerHTML = "";
-    return;
+function toggleTagFilter(tagId) {
+  activeTagFilter = activeTagFilter === tagId ? null : tagId;
+  visibleCount = 10;
+  if (activePage !== "tasks") {
+    showPage("tasks");
   }
-  container.innerHTML = tags.map(t => `
-    <button class="tag-filter-btn ${activeTagFilter === t.id ? "active" : ""}"
-      data-tag-id="${t.id}"
-      style="background:${t.color}"
-    >${t.emoji || ""} ${escapeHtml(t.name)}</button>
-  `).join("");
+  renderTagFilters();
+  render();
+}
 
-  container.querySelectorAll(".tag-filter-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const id = btn.dataset.tagId;
-      activeTagFilter = activeTagFilter === id ? null : id;
-      renderTagFilters();
-      render();
-    });
-  });
+function renderTagFilters() {
+  // 1) Мобильная лента тегов
+  const mobileContainer = document.getElementById("tag-filters");
+  if (mobileContainer) {
+    if (!tags.length) {
+      mobileContainer.innerHTML = "";
+    } else {
+      mobileContainer.innerHTML = tags.map(t => `
+        <button class="tag-filter-btn ${activeTagFilter === t.id ? "active" : ""}"
+          data-tag-id="${t.id}"
+          style="background:${t.color}"
+          type="button"
+        >${t.emoji || ""} ${escapeHtml(t.name)}</button>
+      `).join("");
+
+      mobileContainer.querySelectorAll(".tag-filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => toggleTagFilter(btn.dataset.tagId));
+      });
+    }
+  }
+
+  // 2) Десктопный сайдбар тегов со счётчиками
+  const sidebarContainer = document.getElementById("sidebar-tags-list");
+  if (sidebarContainer) {
+    if (!tags.length) {
+      sidebarContainer.innerHTML = '<p class="sidebar-tags-empty">Нажмите +, чтобы создать тег</p>';
+    } else {
+      sidebarContainer.innerHTML = tags.map(t => {
+        const count = todos.filter(item => item.tag_id === t.id && !item.done).length;
+        return `
+          <button class="sidebar-item sidebar-tag-btn ${activeTagFilter === t.id && activePage === "tasks" ? "active" : ""}"
+            data-tag-id="${t.id}"
+            type="button"
+          >
+            <span class="sidebar-item-left">
+              <span class="sidebar-tag-dot" style="background:${t.color}"></span>
+              <span>${t.emoji ? t.emoji + " " : ""}${escapeHtml(t.name)}</span>
+            </span>
+            <span class="sidebar-badge">${count}</span>
+          </button>
+        `;
+      }).join("");
+
+      sidebarContainer.querySelectorAll(".sidebar-tag-btn").forEach(btn => {
+        btn.addEventListener("click", () => toggleTagFilter(btn.dataset.tagId));
+      });
+    }
+  }
 }
 
 function renderTagsList() {
@@ -910,12 +1093,12 @@ function renderTagsList() {
         ${t.emoji || ""} ${escapeHtml(t.name)}
       </div>
       <div class="tag-list-actions">
-        <button class="tag-action-btn" data-edit="${t.id}" title="Редактировать">
+        <button class="tag-action-btn" data-edit="${t.id}" title="Редактировать" type="button">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M9.5 2.5l2 2L4 12H2v-2L9.5 2.5z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </button>
-        <button class="tag-action-btn delete" data-delete="${t.id}" title="Удалить">
+        <button class="tag-action-btn delete" data-delete="${t.id}" title="Удалить" type="button">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
           </svg>
@@ -935,15 +1118,16 @@ function renderTagsList() {
 function renderTagPicker() {
   const dropdown = document.getElementById("tag-picker-dropdown");
   if (!tags.length) {
-    dropdown.innerHTML = `<span style="font-size:.8rem;color:var(--muted);padding:4px 8px;">Тегов пока нет. Добавьте их в Настройках!</span>`;
+    dropdown.innerHTML = `<span style="font-size:.8rem;color:var(--muted);padding:4px 8px;">Тегов пока нет. Создайте их в Настройках или через «+» в боковой панели!</span>`;
     return;
   }
   dropdown.innerHTML = `
-    <button class="tag-pill-pick no-tag" data-pick="null">✕ Без тега</button>
+    <button class="tag-pill-pick no-tag" data-pick="null" type="button">✕ Без тега</button>
     ${tags.map(t => `
-      <button class="tag-pill-pick ${selectedTagId === t.id ? "active" : ""}"
+      <button class="tag-pill-pick ${selectedTagId === t.id ? "selected" : ""}"
         data-pick="${t.id}"
         style="background:${t.color}"
+        type="button"
       >${t.emoji || ""} ${escapeHtml(t.name)}</button>
     `).join("")}
   `;
@@ -1039,6 +1223,7 @@ document.getElementById("color-options").addEventListener("click", e => {
 });
 
 document.getElementById("add-tag-btn").addEventListener("click", () => openTagModal());
+document.getElementById("sidebar-add-tag-btn")?.addEventListener("click", () => openTagModal());
 
 document.getElementById("tag-save-btn").addEventListener("click", async () => {
   const name = document.getElementById("tag-name-input").value.trim();
@@ -1074,7 +1259,7 @@ async function deleteTag(id) {
 }
 
 // ==========================================
-// 8. АНИМАЦИЯ ПЛЕЙСХОЛДЕРА И SERVICE WORKER
+// 9. АНИМАЦИЯ ПЛЕЙСХОЛДЕРА И SERVICE WORKER
 // ==========================================
 const hints = [
   "Заварить кофе...",

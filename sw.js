@@ -1,6 +1,8 @@
-const CACHE = 'todo-v17';
+const CACHE = 'todo-v18';
 const STATIC = [
-  '/To-Do-List/style.css',
+  '/To-Do-List/styles/base.css',
+  '/To-Do-List/styles/desktop.css',
+  '/To-Do-List/styles/mobile.css',
   '/To-Do-List/script.js',
   '/To-Do-List/firebase.js',
   '/To-Do-List/manifest.json',
