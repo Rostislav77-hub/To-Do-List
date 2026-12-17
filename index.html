@@ -103,60 +103,50 @@
       <!-- =====================================
            ДЕСКТОПНАЯ БОКОВАЯ ПАНЕЛЬ (ТОЛЬКО ПК)
            ===================================== -->
-      <aside class="desktop-sidebar desktop-only">
+      <aside class="desktop-sidebar desktop-only" id="desktop-sidebar">
         <div class="sidebar-header">
           <div class="sidebar-brand">
             <span class="sidebar-logo">To-Do <span>List</span></span>
           </div>
-          <button class="action-icon theme-toggle-btn sidebar-theme-btn" title="Сменить тему" type="button">
-            <svg class="icon-sun hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="5"></circle>
-              <line x1="12" y1="1" x2="12" y2="3"></line>
-              <line x1="12" y1="21" x2="12" y2="23"></line>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-              <line x1="1" y1="12" x2="3" y2="12"></line>
-              <line x1="21" y1="12" x2="23" y2="12"></line>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-            </svg>
-            <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          <button class="sidebar-collapse-btn" id="sidebar-collapse-btn" title="Свернуть панель (Ctrl+B)" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
             </svg>
           </button>
         </div>
 
         <div class="sidebar-section">
           <p class="sidebar-section-title">Списки</p>
-          <button class="sidebar-item filter-btn active" data-filter="active" type="button">
+          <button class="sidebar-item filter-btn active" data-filter="active" title="Активные" type="button">
             <span class="sidebar-item-left">
               <svg width="17" height="17" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="11" cy="11" r="8"/>
                 <path d="M11 7v4l2.5 2"/>
               </svg>
-              <span>Активные</span>
+              <span class="sidebar-label">Активные</span>
             </span>
             <span class="sidebar-badge" id="sidebar-count-active">0</span>
           </button>
 
-          <button class="sidebar-item filter-btn" data-filter="all" type="button">
+          <button class="sidebar-item filter-btn" data-filter="all" title="Все задачи" type="button">
             <span class="sidebar-item-left">
               <svg width="17" height="17" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="16" height="16" rx="3"/>
                 <path d="M7 8h8M7 11h8M7 14h5"/>
               </svg>
-              <span>Все задачи</span>
+              <span class="sidebar-label">Все задачи</span>
             </span>
             <span class="sidebar-badge" id="sidebar-count-all">0</span>
           </button>
 
-          <button class="sidebar-item filter-btn" data-filter="done" type="button">
+          <button class="sidebar-item filter-btn" data-filter="done" title="Выполненные" type="button">
             <span class="sidebar-item-left">
               <svg width="17" height="17" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="16" height="16" rx="3"/>
                 <path d="M7 11l3 3 5-5"/>
               </svg>
-              <span>Выполненные</span>
+              <span class="sidebar-label">Выполненные</span>
             </span>
             <span class="sidebar-badge" id="sidebar-count-done">0</span>
           </button>
@@ -165,28 +155,67 @@
         <div class="sidebar-section sidebar-tags-section">
           <div class="sidebar-section-header">
             <p class="sidebar-section-title">Теги</p>
-            <button class="sidebar-add-tag" id="sidebar-add-tag-btn" title="Создать тег" type="button">+</button>
+            <button class="sidebar-add-tag" id="sidebar-add-tag-btn" title="Создать тег" type="button">
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M7 2v10M2 7h10"/>
+              </svg>
+            </button>
           </div>
           <div class="sidebar-tags-list" id="sidebar-tags-list"></div>
         </div>
 
+        <!-- Низ сайдбара: единый блок аккаунта + всплывающее меню -->
         <div class="sidebar-footer">
-          <button class="sidebar-item nav-btn" data-page="settings" type="button">
-            <span class="sidebar-item-left">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <div class="profile-popover hidden" id="profile-popover">
+            <button class="popover-item" id="popover-settings-btn" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="3"></circle>
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
               </svg>
               <span>Настройки</span>
-            </span>
-          </button>
+            </button>
 
-          <button class="sidebar-user-card" id="sidebar-user-card" type="button" title="Открыть настройки аккаунта">
-            <div class="sidebar-avatar" id="sidebar-avatar">Г</div>
+            <button class="popover-item theme-toggle-btn" id="popover-theme-btn" type="button">
+              <svg class="icon-sun hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="5"></circle>
+                <line x1="12" y1="1" x2="12" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="23"></line>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                <line x1="1" y1="12" x2="3" y2="12"></line>
+                <line x1="21" y1="12" x2="23" y2="12"></line>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+              </svg>
+              <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+              <span id="popover-theme-label">Светлая тема</span>
+            </button>
+
+            <div class="popover-divider"></div>
+
+            <button class="popover-item danger" id="popover-auth-btn" type="button">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M11 11l3-3-3-3M14 8H6"/>
+              </svg>
+              <span id="popover-auth-label">Выйти из аккаунта</span>
+            </button>
+          </div>
+
+          <button class="sidebar-user-card" id="sidebar-user-card" type="button" title="Меню аккаунта">
+            <div class="sidebar-avatar-wrap">
+              <div class="sidebar-avatar" id="sidebar-avatar">Г</div>
+              <span class="sidebar-status-dot" id="sidebar-status-dot"></span>
+            </div>
             <div class="sidebar-user-meta">
               <span class="sidebar-user-email" id="sidebar-user-email">Гость</span>
               <span class="sidebar-user-status" id="sidebar-user-status">Локальный режим</span>
             </div>
+            <svg class="sidebar-user-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="7 15 12 20 17 15"></polyline>
+              <polyline points="7 9 12 4 17 9"></polyline>
+            </svg>
           </button>
         </div>
       </aside>
@@ -277,7 +306,7 @@
           </div>
         </div>
 
-        <!-- Страница настроек -->
+        <!-- Страница настроек (Современный формат строк) -->
         <div class="page hidden" id="page-settings">
           <div class="app settings-app">
             <header>
@@ -305,83 +334,144 @@
               </div>
             </header>
 
-            <div class="settings-grid">
-              <div class="settings-section">
-                <p class="settings-label">Тема оформления</p>
-                <div class="theme-options">
-                  <button class="theme-btn" data-theme="dark" type="button">
-                    <span class="theme-icon">🌙</span>
-                    <span class="theme-name">Тёмная</span>
-                  </button>
-                  <button class="theme-btn" data-theme="light" type="button">
-                    <span class="theme-icon">☀️</span>
-                    <span class="theme-name">Светлая</span>
-                  </button>
-                  <button class="theme-btn" data-theme="system" type="button">
-                    <span class="theme-icon">🖥</span>
-                    <span class="theme-name">Системная</span>
-                  </button>
-                </div>
-              </div>
+            <div class="settings-list">
 
-              <div class="settings-section">
-                <p class="settings-label">Аккаунт</p>
-                <div id="account-ui-authorized">
-                  <div class="account-card">
-                    <div class="account-avatar" id="account-avatar"></div>
-                    <div class="account-info">
-                      <span class="account-email" id="settings-user-email"></span>
-                      <span class="account-hint">Синхронизация Firebase включена</span>
+              <!-- Блок 1: Внешний вид -->
+              <section class="settings-group">
+                <p class="settings-group-title">Внешний вид</p>
+                <div class="settings-card">
+                  <div class="settings-row settings-row-theme">
+                    <div class="settings-row-info">
+                      <span class="settings-row-title">Тема оформления</span>
+                      <span class="settings-row-desc">Выберите палитру или синхронизацию с системой</span>
+                    </div>
+                    <div class="theme-segmented" role="radiogroup" aria-label="Тема оформления">
+                      <button class="theme-btn" data-theme="dark" type="button">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                        </svg>
+                        <span>Тёмная</span>
+                      </button>
+                      <button class="theme-btn" data-theme="light" type="button">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="12" cy="12" r="5"></circle>
+                          <line x1="12" y1="1" x2="12" y2="3"></line>
+                          <line x1="12" y1="21" x2="12" y2="23"></line>
+                          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                          <line x1="1" y1="12" x2="3" y2="12"></line>
+                          <line x1="21" y1="12" x2="23" y2="12"></line>
+                          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                        </svg>
+                        <span>Светлая</span>
+                      </button>
+                      <button class="theme-btn" data-theme="system" type="button">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                          <line x1="8" y1="21" x2="16" y2="21"></line>
+                          <line x1="12" y1="17" x2="12" y2="21"></line>
+                        </svg>
+                        <span>Авто</span>
+                      </button>
                     </div>
                   </div>
-                  <button class="settings-logout-btn" id="settings-logout-btn" type="button">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M11 11l3-3-3-3M14 8H6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    Выйти из аккаунта
-                  </button>
                 </div>
+              </section>
 
-                <div id="account-ui-guest" class="hidden">
-                  <div class="modal-text guest-warning-text" style="padding: 12px 16px;">
-                    <strong>Локальный режим (Гость).</strong><br>
-                    Задачи и теги сохраняются в этом браузере. Войдите в аккаунт для облачной синхронизации между устройствами.
+              <!-- Блок 2: Аккаунт -->
+              <section class="settings-group">
+                <p class="settings-group-title">Аккаунт</p>
+                <div class="settings-card">
+                  <div class="settings-row" id="account-ui-authorized">
+                    <div class="account-inline">
+                      <div class="account-avatar" id="account-avatar"></div>
+                      <div class="account-info">
+                        <span class="account-email" id="settings-user-email"></span>
+                        <span class="account-badge">
+                          <span class="status-dot-inline"></span>
+                          Firebase • синхронизация активна
+                        </span>
+                      </div>
+                    </div>
+                    <button class="settings-outline-btn danger" id="settings-logout-btn" type="button">
+                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M11 11l3-3-3-3M14 8H6"/>
+                      </svg>
+                      <span>Выйти</span>
+                    </button>
                   </div>
-                  <button class="btn-primary" id="guest-login-btn" style="margin-top: 12px; height: 44px; padding: 0; margin-bottom: 0;" type="button">Войти в аккаунт</button>
-                </div>
-              </div>
 
-              <div class="settings-section settings-section-wide" id="tags-settings-section">
-                <div class="settings-label-row">
-                  <p class="settings-label">Теги</p>
-                  <button class="add-tag-btn" id="add-tag-btn" type="button">+ Добавить</button>
-                </div>
-                <div class="tags-list" id="tags-list"></div>
-              </div>
-
-              <div class="settings-section settings-section-wide" id="install-section" style="display:none">
-                <p class="settings-label">Приложение</p>
-                <button class="install-btn" id="install-btn" type="button">
-                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                    <path d="M9 2v10M5 8l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M2 14h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                  </svg>
-                  Установить приложение
-                </button>
-              </div>
-
-              <div class="settings-section settings-section-wide" id="uninstall-section" style="display:none">
-                <p class="settings-label">Приложение</p>
-                <div class="app-installed-card">
-                  <div class="app-installed-info">
-                    <span class="app-installed-icon">✅</span>
-                    <span>Приложение установлено</span>
+                  <div class="settings-row hidden" id="account-ui-guest">
+                    <div class="account-inline">
+                      <div class="account-avatar guest-avatar">Г</div>
+                      <div class="account-info">
+                        <span class="account-email">Локальный режим (Гость)</span>
+                        <span class="account-hint">Данные хранятся только в этом браузере</span>
+                      </div>
+                    </div>
+                    <button class="settings-accent-btn" id="guest-login-btn" type="button">Войти</button>
                   </div>
-                  <button class="uninstall-btn" id="uninstall-btn" type="button">Удалить</button>
                 </div>
-              </div>
+              </section>
 
-              <div class="settings-section settings-section-wide" id="ios-install-section" style="display:none">
-                <p class="settings-label">Установка • iOS</p>
-                <div class="ios-install-card">
+              <!-- Блок 3: Теги -->
+              <section class="settings-group" id="tags-settings-section">
+                <div class="settings-group-header">
+                  <p class="settings-group-title">Теги</p>
+                  <button class="add-tag-btn" id="add-tag-btn" type="button">+ Добавить тег</button>
+                </div>
+                <div class="settings-card settings-card-tags">
+                  <div class="tags-list" id="tags-list"></div>
+                </div>
+              </section>
+
+              <!-- Блок 4: Приложение (PWA) -->
+              <section class="settings-group" id="install-section" style="display:none">
+                <p class="settings-group-title">Приложение</p>
+                <div class="settings-card">
+                  <div class="settings-row">
+                    <div class="settings-row-left-icon">
+                      <div class="row-icon-box">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="7 10 12 15 17 10"></polyline>
+                          <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                      </div>
+                      <div class="settings-row-info">
+                        <span class="settings-row-title">Установить как приложение</span>
+                        <span class="settings-row-desc">Запуск в отдельном окне без вкладок браузера</span>
+                      </div>
+                    </div>
+                    <button class="settings-accent-btn" id="install-btn" type="button">Установить</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-group" id="uninstall-section" style="display:none">
+                <p class="settings-group-title">Приложение</p>
+                <div class="settings-card">
+                  <div class="settings-row">
+                    <div class="settings-row-left-icon">
+                      <div class="row-icon-box success">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                      </div>
+                      <div class="settings-row-info">
+                        <span class="settings-row-title">Приложение установлено</span>
+                        <span class="settings-row-desc">Работает в автономном режиме PWA</span>
+                      </div>
+                    </div>
+                    <button class="settings-outline-btn danger" id="uninstall-btn" type="button">Удалить</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-group" id="ios-install-section" style="display:none">
+                <p class="settings-group-title">Установка • iOS</p>
+                <div class="settings-card ios-install-card">
                   <div class="ios-step">
                     <span class="ios-step-num">1</span>
                     <span>Нажми кнопку
@@ -401,7 +491,8 @@
                     <span>Нажми <strong>«Добавить»</strong></span>
                   </div>
                 </div>
-              </div>
+              </section>
+
             </div>
           </div>
         </div>
@@ -432,7 +523,12 @@
   <!-- Модальное окно удаления PWA -->
   <div class="modal-overlay hidden" id="uninstall-modal">
     <div class="modal-card">
-      <div class="modal-icon">🗑️</div>
+      <div class="modal-icon-svg danger">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+      </div>
       <h2 class="modal-title">Удалить приложение?</h2>
       <p class="modal-text" id="modal-text"></p>
       <div class="modal-steps">
@@ -448,7 +544,13 @@
   <!-- Модальное окно гостевого режима -->
   <div class="modal-overlay hidden" id="guest-warning-modal">
     <div class="modal-card">
-      <div class="modal-icon">⚠️</div>
+      <div class="modal-icon-svg">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </div>
       <h2 class="modal-title">Локальный режим</h2>
       <p class="modal-text">
         Ваши задачи и теги будут сохраняться в памяти этого устройства.<br><br>

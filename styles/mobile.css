@@ -1,6 +1,6 @@
 /* =========================================
    МОБИЛЬНЫЙ ИНТЕРФЕЙС (body.device-mobile)
-   Компактная шапка + свайпаемые теги + нижний таб-бар
+   Компактная шапка + свайпаемые теги + нижний таб-бар + iOS-стиль настроек
    ========================================= */
 
 body.device-mobile .app-main {
@@ -167,15 +167,46 @@ body.device-mobile .del-btn {
   opacity: 0.75;
 }
 
-/* Настройки одной колонкой */
-body.device-mobile .settings-grid {
-  display: flex;
+/* Мобильная адаптация настроек под палец */
+body.device-mobile .settings-list {
+  gap: 18px;
+}
+
+body.device-mobile .settings-card {
+  padding: 15px;
+}
+
+body.device-mobile .settings-row {
   flex-direction: column;
+  align-items: stretch;
   gap: 14px;
 }
 
-body.device-mobile .settings-section {
-  padding: 16px;
+body.device-mobile .theme-segmented {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+body.device-mobile .theme-btn {
+  padding: 9px 6px;
+  font-size: 0.78rem;
+}
+
+body.device-mobile .settings-outline-btn,
+body.device-mobile .settings-accent-btn {
+  width: 100%;
+  padding: 11px 14px;
+}
+
+body.device-mobile .tags-list {
+  flex-direction: column;
+}
+
+body.device-mobile .tag-list-item {
+  width: 100%;
+  justify-content: space-between;
+  padding: 10px 12px;
 }
 
 /* Авторизация на узких экранах */

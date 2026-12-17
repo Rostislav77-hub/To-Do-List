@@ -7,7 +7,6 @@ const DeviceManager = {
   listeners: [],
 
   detect() {
-    // Смартфоны остаются в мобильном интерфейсе даже в горизонтальной ориентации
     const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
     const shortSide = Math.min(window.innerWidth, window.innerHeight);
     if (isCoarsePointer && shortSide < 600) {
@@ -246,16 +245,24 @@ const pageSettings = document.getElementById("page-settings");
 const themeBtns = document.querySelectorAll(".theme-btn");
 const settingsLogoutBtn = document.getElementById("settings-logout-btn");
 
-// Элементы десктопного сайдбара
+// Элементы десктопного сайдбара и меню профиля
 const desktopViewTitle = document.getElementById("desktop-view-title");
 const desktopActiveTagBar = document.getElementById("desktop-active-tag-bar");
 const desktopActiveTagPill = document.getElementById("desktop-active-tag-pill");
+const sidebarCollapseBtn = document.getElementById("sidebar-collapse-btn");
 const sidebarCountActive = document.getElementById("sidebar-count-active");
 const sidebarCountAll = document.getElementById("sidebar-count-all");
 const sidebarCountDone = document.getElementById("sidebar-count-done");
 const sidebarAvatar = document.getElementById("sidebar-avatar");
+const sidebarStatusDot = document.getElementById("sidebar-status-dot");
 const sidebarUserEmail = document.getElementById("sidebar-user-email");
 const sidebarUserStatus = document.getElementById("sidebar-user-status");
+const sidebarUserCard = document.getElementById("sidebar-user-card");
+const profilePopover = document.getElementById("profile-popover");
+const popoverSettingsBtn = document.getElementById("popover-settings-btn");
+const popoverThemeLabel = document.getElementById("popover-theme-label");
+const popoverAuthBtn = document.getElementById("popover-auth-btn");
+const popoverAuthLabel = document.getElementById("popover-auth-label");
 
 let todos = [];
 let tags = [];
@@ -276,8 +283,64 @@ let unsubTodos = null;
 let unsubTags = null;
 
 // ==========================================
-// 4. ТЕМА ОФОРМЛЕНИЯ И НАВИГАЦИЯ
+// 4. САЙДБАР (MINI-RAIL), МЕНЮ ПРОФИЛЯ, ТЕМА И НАВИГАЦИЯ
 // ==========================================
+function setSidebarCollapsed(collapsed) {
+  document.body.classList.toggle("sidebar-collapsed", collapsed);
+  localStorage.setItem("sidebar_collapsed", collapsed ? "true" : "false");
+  if (sidebarCollapseBtn) {
+    sidebarCollapseBtn.title = collapsed ? "Развернуть панель (Ctrl+B)" : "Свернуть панель (Ctrl+B)";
+  }
+}
+
+setSidebarCollapsed(localStorage.getItem("sidebar_collapsed") === "true");
+
+sidebarCollapseBtn?.addEventListener("click", () => {
+  setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
+});
+
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b" && DeviceManager.isDesktop() && !appScreen.classList.contains("hidden")) {
+    e.preventDefault();
+    setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
+  }
+});
+
+function closeProfilePopover() {
+  profilePopover?.classList.add("hidden");
+  sidebarUserCard?.classList.remove("open");
+  resetPopoverLogoutBtn();
+}
+
+function toggleProfilePopover(e) {
+  e.stopPropagation();
+  const willOpen = profilePopover?.classList.contains("hidden");
+  if (willOpen) {
+    profilePopover.classList.remove("hidden");
+    sidebarUserCard?.classList.add("open");
+  } else {
+    closeProfilePopover();
+  }
+}
+
+sidebarUserCard?.addEventListener("click", toggleProfilePopover);
+
+document.addEventListener("click", (e) => {
+  if (
+    profilePopover &&
+    !profilePopover.classList.contains("hidden") &&
+    !profilePopover.contains(e.target) &&
+    !sidebarUserCard?.contains(e.target)
+  ) {
+    closeProfilePopover();
+  }
+});
+
+popoverSettingsBtn?.addEventListener("click", () => {
+  closeProfilePopover();
+  showPage("settings");
+});
+
 function applyTheme(theme) {
   const root = document.documentElement;
   let actualTheme = theme;
@@ -297,6 +360,10 @@ function applyTheme(theme) {
   document.querySelectorAll(".icon-moon").forEach(el => {
     el.classList.toggle("hidden", actualTheme === "dark");
   });
+
+  if (popoverThemeLabel) {
+    popoverThemeLabel.textContent = actualTheme === "dark" ? "Светлая тема" : "Тёмная тема";
+  }
 }
 
 const savedTheme = localStorage.getItem("theme") || "dark";
@@ -320,11 +387,12 @@ function showPage(page) {
   pageTasks.classList.toggle("hidden", page !== "tasks");
   pageSettings.classList.toggle("hidden", page !== "settings");
   navBtns.forEach(b => b.classList.toggle("active", b.dataset.page === page));
+  popoverSettingsBtn?.classList.toggle("active", page === "settings");
   updateFilterUI();
+  renderTagFilters();
 }
 
 navBtns.forEach(btn => btn.addEventListener("click", () => showPage(btn.dataset.page)));
-document.getElementById("sidebar-user-card")?.addEventListener("click", () => showPage("settings"));
 
 // ==========================================
 // 5. PWA И УСТАНОВКА ПРИЛОЖЕНИЯ
@@ -450,12 +518,22 @@ function updateUserUI(user) {
       sidebarUserStatus.textContent = "Firebase • онлайн";
       sidebarUserStatus.classList.remove("is-guest");
     }
+    sidebarStatusDot?.classList.remove("is-guest");
+    if (popoverAuthBtn && popoverAuthLabel) {
+      popoverAuthBtn.classList.add("danger");
+      popoverAuthLabel.textContent = "Выйти из аккаунта";
+    }
   } else {
     if (sidebarAvatar) sidebarAvatar.textContent = "Г";
     if (sidebarUserEmail) sidebarUserEmail.textContent = "Гость";
     if (sidebarUserStatus) {
       sidebarUserStatus.textContent = "Локальный режим";
       sidebarUserStatus.classList.add("is-guest");
+    }
+    sidebarStatusDot?.classList.add("is-guest");
+    if (popoverAuthBtn && popoverAuthLabel) {
+      popoverAuthBtn.classList.remove("danger");
+      popoverAuthLabel.textContent = "Войти в аккаунт";
     }
   }
 }
@@ -482,6 +560,7 @@ async function showApp(user) {
 }
 
 function showAuth() {
+  closeProfilePopover();
   unsubscribeRealtime();
   isGuest = false;
   currentUser = null;
@@ -604,33 +683,64 @@ authGoogle.addEventListener("click", async () => {
   }
 });
 
-let logoutTimer;
-function resetLogoutBtn() {
-  settingsLogoutBtn.classList.remove("confirm-mode");
-  settingsLogoutBtn.innerHTML = `
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M11 11l3-3-3-3M14 8H6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    Выйти из аккаунта
-  `;
-  settingsLogoutBtn.style.background = "";
-  settingsLogoutBtn.style.borderColor = "";
+async function performLogout() {
+  unsubscribeRealtime();
+  if (hasCloud) await window.fbAuth.signOut();
+  resetLogoutBtn();
+  resetPopoverLogoutBtn();
+  showAuth();
 }
 
-settingsLogoutBtn.addEventListener("click", async () => {
+// Безопасный выход (двойной клик) в Настройках
+let logoutTimer;
+function resetLogoutBtn() {
+  if (!settingsLogoutBtn) return;
+  settingsLogoutBtn.classList.remove("confirm-mode");
+  settingsLogoutBtn.innerHTML = `
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M11 11l3-3-3-3M14 8H6"/>
+    </svg>
+    <span>Выйти</span>
+  `;
+}
+
+settingsLogoutBtn?.addEventListener("click", async () => {
   if (settingsLogoutBtn.classList.contains("confirm-mode")) {
     clearTimeout(logoutTimer);
-    unsubscribeRealtime();
-    if (hasCloud) await window.fbAuth.signOut();
-    resetLogoutBtn();
-    showAuth();
+    await performLogout();
   } else {
     settingsLogoutBtn.classList.add("confirm-mode");
     settingsLogoutBtn.innerHTML = `
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2v8M8 14h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Подтвердить выход
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 2v8M8 14h.01"/>
+      </svg>
+      <span>Подтвердить</span>
     `;
-    settingsLogoutBtn.style.background = "rgba(242,95,76,.15)";
-    settingsLogoutBtn.style.borderColor = "var(--accent2)";
     logoutTimer = setTimeout(resetLogoutBtn, 3000);
+  }
+});
+
+// Безопасный выход (двойной клик) во всплывающем меню профиля на ПК
+let popoverLogoutTimer;
+function resetPopoverLogoutBtn() {
+  if (!popoverAuthBtn || !popoverAuthLabel) return;
+  popoverAuthBtn.classList.remove("confirm-mode");
+  popoverAuthLabel.textContent = isGuest ? "Войти в аккаунт" : "Выйти из аккаунта";
+}
+
+popoverAuthBtn?.addEventListener("click", async () => {
+  if (isGuest) {
+    closeProfilePopover();
+    showAuth();
+    return;
+  }
+  if (popoverAuthBtn.classList.contains("confirm-mode")) {
+    clearTimeout(popoverLogoutTimer);
+    await performLogout();
+  } else {
+    popoverAuthBtn.classList.add("confirm-mode");
+    popoverAuthLabel.textContent = "Нажмите ещё раз для выхода";
+    popoverLogoutTimer = setTimeout(resetPopoverLogoutBtn, 3000);
   }
 });
 
@@ -744,6 +854,8 @@ function escapeHtml(s) {
 
 const iconCreated = `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><circle cx="5.5" cy="5.5" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 3v2.5l1.5 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
 const iconDone = `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M1.5 6l3 3 5-5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const iconEmptyCheck = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
+const iconEmptyList = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><line x1="8" y1="9" x2="16" y2="9"></line><line x1="8" y1="13" x2="14" y2="13"></line></svg>`;
 
 function updateDesktopHeader() {
   if (!desktopViewTitle) return;
@@ -792,14 +904,27 @@ function render() {
   if (visible.length === 0) {
     const li = document.createElement("li");
     li.className = "empty";
-    const msg = activeTagFilter
-      ? "По выбранному тегу задач нет"
-      : activeFilter === "done"
-        ? "Нет выполненных задач"
-        : activeFilter === "active"
-          ? "Все задачи выполнены 🎉"
-          : "Список пуст. Добавьте задачу!";
-    li.innerHTML = `<span class="icon">✦</span>${msg}`;
+    let icon = iconEmptyList;
+    let title = "Список пуст";
+    let sub = "Добавьте первую задачу выше";
+
+    if (activeTagFilter) {
+      title = "По этому тегу задач нет";
+      sub = "Выберите другой тег или сбросьте фильтр";
+    } else if (activeFilter === "done") {
+      title = "Нет выполненных задач";
+      sub = "Завершённые дела появятся здесь";
+    } else if (activeFilter === "active" && total > 0) {
+      icon = iconEmptyCheck;
+      title = "Все задачи выполнены";
+      sub = "Можно отдохнуть или запланировать что-то новое";
+    }
+
+    li.innerHTML = `
+      <div class="empty-icon-wrap">${icon}</div>
+      <span>${title}</span>
+      <span class="empty-sub">${sub}</span>
+    `;
     list.appendChild(li);
     return;
   }
@@ -1059,14 +1184,16 @@ function renderTagFilters() {
     } else {
       sidebarContainer.innerHTML = tags.map(t => {
         const count = todos.filter(item => item.tag_id === t.id && !item.done).length;
+        const label = `${t.emoji ? t.emoji + " " : ""}${t.name}`;
         return `
           <button class="sidebar-item sidebar-tag-btn ${activeTagFilter === t.id && activePage === "tasks" ? "active" : ""}"
             data-tag-id="${t.id}"
+            title="${escapeHtml(label)} (${count})"
             type="button"
           >
             <span class="sidebar-item-left">
               <span class="sidebar-tag-dot" style="background:${t.color}"></span>
-              <span>${t.emoji ? t.emoji + " " : ""}${escapeHtml(t.name)}</span>
+              <span class="sidebar-label">${escapeHtml(label)}</span>
             </span>
             <span class="sidebar-badge">${count}</span>
           </button>
@@ -1083,7 +1210,7 @@ function renderTagFilters() {
 function renderTagsList() {
   const container = document.getElementById("tags-list");
   if (!tags.length) {
-    container.innerHTML = '<p class="tags-empty">Нет тегов. Создай первый!</p>';
+    container.innerHTML = '<p class="tags-empty">Тегов пока нет — добавьте первый, чтобы группировать задачи.</p>';
     return;
   }
   container.innerHTML = tags.map(t => `

@@ -70,7 +70,6 @@ body::after {
   display: none !important;
 }
 
-/* Переключение видимости элементов по типу устройства */
 body.device-desktop .mobile-only {
   display: none !important;
 }
@@ -711,15 +710,29 @@ header h1 span {
 .empty {
   text-align: center;
   color: var(--muted);
-  padding: 52px 16px;
+  padding: 56px 16px;
   font-size: 0.92rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
 }
 
-.empty .icon {
-  font-size: 2.3rem;
-  margin-bottom: 10px;
-  display: block;
+.empty-icon-wrap {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(232, 168, 56, 0.1);
+  border: 1px solid rgba(232, 168, 56, 0.22);
   color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-sub {
+  font-size: 0.8rem;
+  opacity: 0.7;
 }
 
 .footer-row {
@@ -890,98 +903,161 @@ header h1 span {
 }
 
 /* =========================================
-   НАСТРОЙКИ И КАРТОЧКИ
+   НАСТРОЙКИ (СОВРЕМЕННЫЕ СТРОКИ И СЕГМЕНТЫ)
    ========================================= */
 
-.settings-section {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 20px;
-}
-
-.settings-label {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  margin-bottom: 14px;
-}
-
-.settings-label-row {
+.settings-list {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
+  flex-direction: column;
+  gap: 24px;
 }
 
-.settings-label-row .settings-label {
-  margin-bottom: 0;
-}
-
-.theme-options {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+.settings-group {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
-.theme-btn {
+.settings-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-group-title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  padding-left: 4px;
+}
+
+.settings-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 20px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-row-info {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  background: var(--bg);
-  border: 2px solid var(--border);
-  border-radius: 14px;
-  padding: 14px 8px;
-  cursor: pointer;
-  transition: border-color 0.2s, background 0.2s;
+  gap: 3px;
+  min-width: 0;
 }
 
-.theme-btn:hover {
-  border-color: var(--accent);
-}
-
-.theme-btn.active {
-  border-color: var(--accent);
-  background: rgba(232, 168, 56, 0.1);
-}
-
-.theme-icon {
-  font-size: 1.4rem;
-}
-
-.theme-name {
-  font-family: "DM Sans", sans-serif;
-  font-size: 0.8rem;
+.settings-row-title {
+  font-size: 0.92rem;
   font-weight: 500;
   color: var(--text);
 }
 
-.account-card {
+.settings-row-desc {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.settings-row-left-icon {
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
+}
+
+.row-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 14px 16px;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.row-icon-box.success {
+  color: var(--green);
+  border-color: rgba(76, 175, 130, 0.3);
+  background: rgba(76, 175, 130, 0.1);
+}
+
+/* Сегментированный переключатель темы с SVG */
+.theme-segmented {
+  display: inline-flex;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 3px;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.theme-btn:hover {
+  color: var(--text);
+}
+
+.theme-btn.active {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+/* Строка аккаунта */
+.account-inline {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
 }
 
 .account-avatar {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--accent), var(--accent2));
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: "Playfair Display", serif;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   color: #0f0e17;
   font-weight: 700;
   flex-shrink: 0;
+}
+
+.account-avatar.guest-avatar {
+  background: var(--border);
+  color: var(--text);
 }
 
 .account-info {
@@ -992,7 +1068,7 @@ header h1 span {
 }
 
 .account-email {
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   color: var(--text);
   font-weight: 500;
   overflow: hidden;
@@ -1000,35 +1076,91 @@ header h1 span {
   white-space: nowrap;
 }
 
+.account-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--green);
+}
+
+.status-dot-inline {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  flex-shrink: 0;
+}
+
 .account-hint {
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   color: var(--muted);
 }
 
-.settings-logout-btn {
-  width: 100%;
-  display: flex;
+/* Компактные кнопки действий в строках настроек */
+.settings-outline-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   background: none;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  color: var(--accent2);
+  border-radius: 10px;
+  color: var(--text);
   font-family: "DM Sans", sans-serif;
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   font-weight: 500;
-  padding: 12px;
+  padding: 8px 14px;
   cursor: pointer;
-  margin-top: 12px;
-  transition: background 0.2s, border-color 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
 }
 
-.settings-logout-btn:hover {
-  background: rgba(242, 95, 76, 0.1);
+.settings-outline-btn.danger {
+  color: var(--accent2);
+}
+
+.settings-outline-btn.danger:hover {
+  background: rgba(242, 95, 76, 0.12);
   border-color: var(--accent2);
 }
 
+.settings-outline-btn.confirm-mode {
+  background: rgba(242, 95, 76, 0.16);
+  border-color: var(--accent2);
+  color: var(--accent2);
+}
+
+.settings-accent-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none;
+  border-radius: 10px;
+  color: #0f0e17;
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 9px 16px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: opacity 0.2s, transform 0.15s;
+}
+
+.settings-accent-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.settings-accent-btn:active {
+  transform: scale(0.97);
+}
+
+/* Теги в настройках */
 .add-tag-btn {
   background: none;
   border: 1px solid var(--border);
@@ -1047,42 +1179,51 @@ header h1 span {
   border-color: var(--accent);
 }
 
+.settings-card-tags {
+  padding: 14px 16px;
+}
+
 .tags-list {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .tag-list-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 14px;
-}
-
-.tag-list-pill {
-  flex: 1;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.88rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 10px 7px 12px;
+  transition: border-color 0.2s;
+}
+
+.tag-list-item:hover {
+  border-color: #464463;
+}
+
+.tag-list-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.85rem;
   font-weight: 500;
   color: var(--text);
 }
 
 .tag-list-dot {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
 .tag-list-actions {
   display: flex;
-  gap: 6px;
+  gap: 2px;
+  margin-left: 4px;
 }
 
 .tag-action-btn {
@@ -1090,7 +1231,7 @@ header h1 span {
   border: none;
   color: var(--muted);
   cursor: pointer;
-  padding: 5px;
+  padding: 4px;
   border-radius: 6px;
   display: flex;
   align-items: center;
@@ -1108,78 +1249,13 @@ header h1 span {
 }
 
 .tags-empty {
-  font-size: 0.85rem;
-  color: var(--muted);
-  text-align: center;
-  padding: 14px 0;
-}
-
-.install-btn {
   width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
-  border: none;
-  border-radius: 14px;
-  color: #0f0e17;
-  font-family: "DM Sans", sans-serif;
-  font-size: 0.92rem;
-  font-weight: 600;
-  padding: 14px;
-  cursor: pointer;
-  transition: opacity 0.2s, transform 0.15s;
-}
-
-.install-btn:hover {
-  opacity: 0.9;
-}
-
-.app-installed-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 14px 16px;
-  gap: 12px;
-}
-
-.app-installed-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.88rem;
-  color: var(--text);
-  font-weight: 500;
-}
-
-.uninstall-btn {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  color: var(--accent2);
-  font-family: "DM Sans", sans-serif;
-  font-size: 0.82rem;
-  font-weight: 500;
-  padding: 7px 14px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.2s, border-color 0.2s;
-}
-
-.uninstall-btn:hover {
-  background: rgba(242, 95, 76, 0.1);
-  border-color: var(--accent2);
+  font-size: 0.84rem;
+  color: var(--muted);
+  padding: 4px 2px;
 }
 
 .ios-install-card {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1311,9 +1387,23 @@ header h1 span {
   }
 }
 
-.modal-icon {
-  font-size: 2rem;
-  text-align: center;
+.modal-icon-svg {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto;
+  border-radius: 14px;
+  background: rgba(232, 168, 56, 0.12);
+  border: 1px solid rgba(232, 168, 56, 0.25);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-icon-svg.danger {
+  background: rgba(242, 95, 76, 0.12);
+  border-color: rgba(242, 95, 76, 0.25);
+  color: var(--accent2);
 }
 
 .modal-title {
@@ -1332,18 +1422,6 @@ header h1 span {
   background: rgba(242, 95, 76, 0.08);
   border: 1px solid rgba(242, 95, 76, 0.2);
   border-radius: 10px;
-}
-
-.guest-warning-text {
-  text-align: left !important;
-  background: rgba(232, 168, 56, 0.08) !important;
-  border: 1px solid rgba(232, 168, 56, 0.2) !important;
-  color: var(--text) !important;
-  font-size: 0.82rem !important;
-}
-
-.guest-warning-text strong {
-  color: var(--accent);
 }
 
 .modal-steps {
