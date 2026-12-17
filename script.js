@@ -1,10 +1,12 @@
-// ==========================================
-// 1. ЕДИНЫЙ СЛОЙ ХРАНЕНИЯ ДАННЫХ (DataStore)
-// ==========================================
-// Здесь изолирована вся работа с локальным хранилищем и облаком.
-// В будущем сюда можно за 5 минут подключить Firebase или GitHub API.
+const hasCloud = typeof window.fbAuth !== "undefined" && typeof window.fbDb !== "undefined";
 
-const hasCloud = typeof window.db !== "undefined" && window.db !== null;
+function userTodosRef(userId) {
+  return window.fbDb.collection("users").doc(userId).collection("todos");
+}
+
+function userTagsRef(userId) {
+  return window.fbDb.collection("users").doc(userId).collection("tags");
+}
 
 const DataStore = {
   getLocalTodos() {
@@ -20,26 +22,30 @@ const DataStore = {
     localStorage.setItem("guest_tags", JSON.stringify(items));
   },
 
-  async fetchTodos(isGuest) {
-    if (isGuest || !hasCloud) return this.getLocalTodos();
-    const { data, error } = await db.from("todos").select("*").order("created_at", { ascending: false });
-    if (error) {
+  async fetchTodos(isGuest, userId) {
+    if (isGuest || !hasCloud || !userId) return this.getLocalTodos();
+    try {
+      const snap = await userTodosRef(userId).orderBy("created_at", "desc").get();
+      return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (error) {
       console.error("Ошибка загрузки задач:", error);
       return [];
     }
-    return data || [];
   },
 
   async createTodo(text, tagId, isGuest, userId) {
-    if (isGuest || !hasCloud) {
+    const payload = {
+      text,
+      done: false,
+      created_at: new Date().toISOString(),
+      done_at: null,
+      tag_id: tagId || null
+    };
+
+    if (isGuest || !hasCloud || !userId) {
       const newTodo = {
         id: "local_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-        text,
-        done: false,
-        created_at: new Date().toISOString(),
-        done_at: null,
-        user_id: "guest",
-        tag_id: tagId || null
+        ...payload
       };
       const current = this.getLocalTodos();
       current.unshift(newTodo);
@@ -47,59 +53,68 @@ const DataStore = {
       return newTodo;
     }
 
-    const { data, error } = await db
-      .from("todos")
-      .insert({ text, user_id: userId, tag_id: tagId || null })
-      .select()
-      .single();
-
-    if (error) {
+    try {
+      const ref = await userTodosRef(userId).add(payload);
+      return { id: ref.id, ...payload };
+    } catch (error) {
       console.error("Ошибка создания задачи:", error);
       return null;
     }
-    return data;
   },
 
-  async updateTodo(id, fields, isGuest, currentTodos) {
-    if (isGuest || !hasCloud) {
+  async updateTodo(id, fields, isGuest, currentTodos, userId) {
+    if (isGuest || !hasCloud || !userId) {
       this.saveLocalTodos(currentTodos);
       return;
     }
-    const { error } = await db.from("todos").update(fields).eq("id", id);
-    if (error) console.error("Ошибка обновления задачи:", error);
+    try {
+      await userTodosRef(userId).doc(id).update(fields);
+    } catch (error) {
+      console.error("Ошибка обновления задачи:", error);
+    }
   },
 
-  async removeTodo(id, isGuest, currentTodos) {
-    if (isGuest || !hasCloud) {
+  async removeTodo(id, isGuest, currentTodos, userId) {
+    if (isGuest || !hasCloud || !userId) {
       this.saveLocalTodos(currentTodos);
       return;
     }
-    const { error } = await db.from("todos").delete().eq("id", id);
-    if (error) console.error("Ошибка удаления задачи:", error);
+    try {
+      await userTodosRef(userId).doc(id).delete();
+    } catch (error) {
+      console.error("Ошибка удаления задачи:", error);
+    }
   },
 
-  async clearCompletedTodos(doneIds, isGuest, remainingTodos) {
-    if (isGuest || !hasCloud) {
+  async clearCompletedTodos(doneIds, isGuest, remainingTodos, userId) {
+    if (isGuest || !hasCloud || !userId) {
       this.saveLocalTodos(remainingTodos);
       return;
     }
-    if (doneIds.length > 0) {
-      await db.from("todos").delete().in("id", doneIds);
+    if (!doneIds.length) return;
+    try {
+      const batch = window.fbDb.batch();
+      const col = userTodosRef(userId);
+      doneIds.forEach(id => batch.delete(col.doc(id)));
+      await batch.commit();
+    } catch (error) {
+      console.error("Ошибка очистки выполненных:", error);
     }
   },
 
-  async fetchTags(isGuest) {
-    if (isGuest || !hasCloud) return this.getLocalTags();
-    const { data, error } = await db.from("tags").select("*").order("created_at");
-    if (error) {
+  async fetchTags(isGuest, userId) {
+    if (isGuest || !hasCloud || !userId) return this.getLocalTags();
+    try {
+      const snap = await userTagsRef(userId).orderBy("created_at", "asc").get();
+      return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (error) {
       console.error("Ошибка загрузки тегов:", error);
       return [];
     }
-    return data || [];
   },
 
   async saveTag(tagPayload, editingId, isGuest, userId) {
-    if (isGuest || !hasCloud) {
+    if (isGuest || !hasCloud || !userId) {
       const localTags = this.getLocalTags();
       if (editingId) {
         const updated = localTags.map(t => t.id === editingId ? { ...t, ...tagPayload } : t);
@@ -115,23 +130,38 @@ const DataStore = {
       return;
     }
 
-    if (editingId) {
-      await db.from("tags").update(tagPayload).eq("id", editingId);
-    } else {
-      await db.from("tags").insert({ ...tagPayload, user_id: userId });
+    try {
+      if (editingId) {
+        await userTagsRef(userId).doc(editingId).update(tagPayload);
+      } else {
+        await userTagsRef(userId).add({
+          ...tagPayload,
+          created_at: new Date().toISOString()
+        });
+      }
+    } catch (error) {
+      console.error("Ошибка сохранения тега:", error);
     }
   },
 
-  async removeTag(tagId, isGuest) {
-    if (isGuest || !hasCloud) {
+  async removeTag(tagId, isGuest, userId) {
+    if (isGuest || !hasCloud || !userId) {
       const localTags = this.getLocalTags().filter(t => t.id !== tagId);
       this.saveLocalTags(localTags);
       const localTodos = this.getLocalTodos().map(t => t.tag_id === tagId ? { ...t, tag_id: null } : t);
       this.saveLocalTodos(localTodos);
       return;
     }
-    await db.from("todos").update({ tag_id: null }).eq("tag_id", tagId);
-    await db.from("tags").delete().eq("id", tagId);
+
+    try {
+      const batch = window.fbDb.batch();
+      const linkedTodos = await userTodosRef(userId).where("tag_id", "==", tagId).get();
+      linkedTodos.forEach(doc => batch.update(doc.ref, { tag_id: null }));
+      batch.delete(userTagsRef(userId).doc(tagId));
+      await batch.commit();
+    } catch (error) {
+      console.error("Ошибка удаления тега:", error);
+    }
   }
 };
 
@@ -178,6 +208,9 @@ let currentUser = null;
 let isGuest = false;
 let savedLoginEmail = "";
 let visibleCount = 10;
+
+let unsubTodos = null;
+let unsubTags = null;
 
 // ==========================================
 // 3. ТЕМА, ИНТЕРФЕЙС (ПК/МОБАЙЛ) И НАВИГАЦИЯ
@@ -292,57 +325,94 @@ document.getElementById("modal-close-btn").addEventListener("click", () => {
 });
 
 // ==========================================
-// 5. АВТОРИЗАЦИЯ И ГОСТЕВОЙ РЕЖИМ
+// 5. АВТОРИЗАЦИЯ И ГОСТЕВОЙ РЕЖИМ (FIREBASE)
 // ==========================================
 const guestWarningModal = document.getElementById("guest-warning-modal");
 const guestContinueBtn = document.getElementById("guest-continue-btn");
 const guestCancelBtn = document.getElementById("guest-cancel-btn");
 
+function unsubscribeRealtime() {
+  if (unsubTodos) { unsubTodos(); unsubTodos = null; }
+  if (unsubTags) { unsubTags(); unsubTags = null; }
+}
+
 async function syncGuestDataToCloud(userId) {
-  if (!hasCloud) return;
+  if (!hasCloud || !userId) return;
+  const localTags = DataStore.getLocalTags();
   const localTodos = DataStore.getLocalTodos();
-  if (localTodos.length === 0) return;
+  if (!localTags.length && !localTodos.length) return;
 
-  const toInsert = localTodos.map(t => ({
-    text: t.text,
-    done: !!t.done,
-    created_at: t.created_at,
-    done_at: t.done_at || null,
-    user_id: userId
-  }));
+  try {
+    const batch = window.fbDb.batch();
+    const tagIdMap = {};
 
-  const { error } = await db.from("todos").insert(toInsert);
-  if (!error) {
+    localTags.forEach(t => {
+      const newRef = userTagsRef(userId).doc();
+      tagIdMap[t.id] = newRef.id;
+      batch.set(newRef, {
+        name: t.name,
+        color: t.color,
+        emoji: t.emoji || "",
+        created_at: t.created_at || new Date().toISOString()
+      });
+    });
+
+    localTodos.forEach(t => {
+      const newRef = userTodosRef(userId).doc();
+      batch.set(newRef, {
+        text: t.text,
+        done: !!t.done,
+        created_at: t.created_at || new Date().toISOString(),
+        done_at: t.done_at || null,
+        tag_id: t.tag_id && tagIdMap[t.tag_id] ? tagIdMap[t.tag_id] : null
+      });
+    });
+
+    await batch.commit();
     localStorage.removeItem("guest_todos");
+    localStorage.removeItem("guest_tags");
+  } catch (error) {
+    console.error("Ошибка переноса гостевых данных:", error);
   }
 }
 
 async function showApp(user) {
+  unsubscribeRealtime();
   currentUser = isGuest ? null : user;
 
   document.getElementById("account-ui-authorized")?.classList.toggle("hidden", isGuest);
   document.getElementById("account-ui-guest")?.classList.toggle("hidden", !isGuest);
 
   if (!isGuest && user) {
-    const email = user.email || "Пользователь";
+    const email = user.email || user.displayName || "Пользователь";
     document.getElementById("account-avatar").textContent = email.charAt(0).toUpperCase();
     document.getElementById("settings-user-email").textContent = email;
-    await syncGuestDataToCloud(user.id);
+    await syncGuestDataToCloud(user.uid);
   }
 
   authScreen.classList.add("hidden");
   appScreen.classList.remove("hidden");
   showPage("tasks");
   updateFilterUI();
-  await loadTags();
-  await loadTodos();
-  if (!isGuest && hasCloud) subscribeRealtime();
+
+  if (!isGuest && hasCloud && user) {
+    subscribeRealtime(user.uid);
+  } else {
+    await loadTags();
+    await loadTodos();
+  }
 }
 
 function showAuth() {
+  unsubscribeRealtime();
   isGuest = false;
   currentUser = null;
   todos = [];
+  tags = [];
+  selectedTagId = null;
+  activeTagFilter = null;
+  updateTagPickBtn();
+
   activeTab = "login";
   localStorage.removeItem("guest_mode_active");
   authTabs.forEach(t => t.classList.toggle("active", t.dataset.tab === "login"));
@@ -350,7 +420,7 @@ function showAuth() {
   authError.textContent = "";
   authEmail.value = savedLoginEmail || "";
   authPassword.value = "";
-  
+
   appScreen.classList.add("hidden");
   authScreen.classList.remove("hidden");
 }
@@ -418,35 +488,38 @@ authSubmit.addEventListener("click", async () => {
   authSubmit.disabled = true;
   authSubmit.textContent = "Подождите…";
 
-  let error;
-  if (activeTab === "login") {
-    ({ error } = await db.auth.signInWithPassword({ email, password }));
-  } else {
-    ({ error } = await db.auth.signUp({ email, password }));
-    if (!error) {
-      authError.style.color = "var(--green)";
-      authError.textContent = "Письмо с подтверждением отправлено на email";
-      authSubmit.disabled = false;
-      authSubmit.textContent = "Зарегистрироваться";
-      return;
+  try {
+    if (activeTab === "login") {
+      await window.fbAuth.signInWithEmailAndPassword(email, password);
+    } else {
+      await window.fbAuth.createUserWithEmailAndPassword(email, password);
     }
-  }
-
-  if (error) {
+  } catch (error) {
     authError.style.color = "var(--accent2)";
-    authError.textContent = translateAuthError(error.message);
+    authError.textContent = translateAuthError(error);
+  } finally {
+    authSubmit.disabled = false;
+    authSubmit.textContent = activeTab === "login" ? "Войти" : "Зарегистрироваться";
   }
-
-  authSubmit.disabled = false;
-  authSubmit.textContent = activeTab === "login" ? "Войти" : "Зарегистрироваться";
 });
 
 authGoogle.addEventListener("click", async () => {
   if (!hasCloud) return;
-  await db.auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo: window.location.href },
-  });
+  authError.textContent = "";
+  const provider = new firebase.auth.GoogleAuthProvider();
+  try {
+    await window.fbAuth.signInWithPopup(provider);
+  } catch (error) {
+    if (error.code === "auth/popup-blocked" || error.code === "auth/operation-not-supported-in-this-environment") {
+      await window.fbAuth.signInWithRedirect(provider);
+      return;
+    }
+    const msg = translateAuthError(error);
+    if (msg) {
+      authError.style.color = "var(--accent2)";
+      authError.textContent = msg;
+    }
+  }
 });
 
 let logoutTimer;
@@ -463,7 +536,8 @@ function resetLogoutBtn() {
 settingsLogoutBtn.addEventListener("click", async () => {
   if (settingsLogoutBtn.classList.contains("confirm-mode")) {
     clearTimeout(logoutTimer);
-    if (hasCloud) await db.auth.signOut();
+    unsubscribeRealtime();
+    if (hasCloud) await window.fbAuth.signOut();
     resetLogoutBtn();
     showAuth();
   } else {
@@ -479,12 +553,21 @@ settingsLogoutBtn.addEventListener("click", async () => {
 });
 
 if (hasCloud) {
-  db.auth.onAuthStateChange((_event, session) => {
+  // Обработка возврата после signInWithRedirect (если сработал fallback)
+  window.fbAuth.getRedirectResult().catch((error) => {
+    const msg = translateAuthError(error);
+    if (msg) {
+      authError.style.color = "var(--accent2)";
+      authError.textContent = msg;
+    }
+  });
+
+  window.fbAuth.onAuthStateChanged((user) => {
     loadingScreen.classList.add("fade-out");
-    if (session?.user) {
+    if (user) {
       isGuest = false;
       localStorage.removeItem("guest_mode_active");
-      showApp(session.user);
+      showApp(user);
     } else if (localStorage.getItem("guest_mode_active") === "true") {
       enterGuestMode();
     } else {
@@ -496,12 +579,18 @@ if (hasCloud) {
   enterGuestMode();
 }
 
-function translateAuthError(msg) {
-  if (msg.includes("Invalid login")) return "Неверный email или пароль";
-  if (msg.includes("Email not confirmed")) return "Подтвердите email перед входом";
-  if (msg.includes("User already")) return "Пользователь с таким email уже существует";
-  if (msg.includes("Password")) return "Пароль должен быть не менее 6 символов";
-  return msg;
+function translateAuthError(error) {
+  const code = error?.code || "";
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return "";
+  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+    return "Неверный email или пароль";
+  }
+  if (code === "auth/email-already-in-use") return "Пользователь с таким email уже существует";
+  if (code === "auth/weak-password") return "Пароль должен быть не менее 6 символов";
+  if (code === "auth/invalid-email") return "Введите корректный email";
+  if (code === "auth/too-many-requests") return "Слишком много попыток. Попробуйте позже";
+  if (code === "auth/unauthorized-domain") return "Домен не разрешён в Firebase (Authorized domains)";
+  return error?.message || "Ошибка авторизации";
 }
 
 const eyeBtn = document.getElementById("eye-btn");
@@ -513,31 +602,49 @@ eyeBtn.addEventListener("click", () => {
 });
 
 // ==========================================
-// 6. РАБОТА С ЗАДАЧАМИ И ОТРИСОВКА
+// 6. РАБОТА С ЗАДАЧАМИ И REALTIME-СИНХРОНИЗАЦИЯ
 // ==========================================
+function subscribeRealtime(userId) {
+  unsubscribeRealtime();
+
+  unsubTags = userTagsRef(userId)
+    .orderBy("created_at", "asc")
+    .onSnapshot(
+      (snap) => {
+        tags = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderTagFilters();
+        renderTagsList();
+        render();
+      },
+      (err) => console.error("Realtime tags error:", err)
+    );
+
+  unsubTodos = userTodosRef(userId)
+    .orderBy("created_at", "desc")
+    .onSnapshot(
+      (snap) => {
+        todos = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        render();
+      },
+      (err) => console.error("Realtime todos error:", err)
+    );
+}
+
 async function loadTodos() {
-  todos = await DataStore.fetchTodos(isGuest);
+  todos = await DataStore.fetchTodos(isGuest, currentUser?.uid);
   render();
 }
 
 async function insertTodo(text) {
-  const created = await DataStore.createTodo(text, selectedTagId, isGuest, currentUser?.id);
-  if (created) {
-    if (!isGuest) todos.unshift(created);
-    else todos = DataStore.getLocalTodos();
-    selectedTagId = null;
-    updateTagPickBtn();
+  const tagToAttach = selectedTagId;
+  selectedTagId = null;
+  updateTagPickBtn();
+
+  const created = await DataStore.createTodo(text, tagToAttach, isGuest, currentUser?.uid);
+  if (created && isGuest) {
+    todos = DataStore.getLocalTodos();
     render();
   }
-}
-
-let realtimeChannel = null;
-function subscribeRealtime() {
-  if (!hasCloud || !currentUser) return;
-  if (realtimeChannel) db.removeChannel(realtimeChannel);
-  realtimeChannel = db.channel("todos-changes")
-    .on("postgres_changes", { event: "*", schema: "public", table: "todos", filter: `user_id=eq.${currentUser.id}` }, () => loadTodos())
-    .subscribe();
 }
 
 function formatDate(iso) {
@@ -548,7 +655,7 @@ function formatDate(iso) {
 }
 
 function escapeHtml(s) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 const iconCreated = `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><circle cx="5.5" cy="5.5" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 3v2.5l1.5 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
@@ -655,8 +762,8 @@ function createItem(todo) {
 
 async function updateTodoTag(todoId, tagId) {
   todos = todos.map(t => t.id === todoId ? { ...t, tag_id: tagId } : t);
-  render();
-  await DataStore.updateTodo(todoId, { tag_id: tagId }, isGuest, todos);
+  if (isGuest) render();
+  await DataStore.updateTodo(todoId, { tag_id: tagId }, isGuest, todos, currentUser?.uid);
 }
 
 function openItemTagPicker(todo, anchor) {
@@ -718,24 +825,24 @@ async function toggleDone(todo) {
   const nowDone = !todo.done;
   const doneAt = nowDone ? new Date().toISOString() : null;
   todos = todos.map(t => t.id === todo.id ? { ...t, done: nowDone, done_at: doneAt } : t);
-  render();
-  await DataStore.updateTodo(todo.id, { done: nowDone, done_at: doneAt }, isGuest, todos);
+  if (isGuest) render();
+  await DataStore.updateTodo(todo.id, { done: nowDone, done_at: doneAt }, isGuest, todos, currentUser?.uid);
 }
 
 async function deleteItem(li, id) {
   li.classList.add("removing");
   li.addEventListener("animationend", async () => {
     todos = todos.filter(t => t.id !== id);
-    render();
-    await DataStore.removeTodo(id, isGuest, todos);
+    if (isGuest) render();
+    await DataStore.removeTodo(id, isGuest, todos, currentUser?.uid);
   }, { once: true });
 }
 
 async function clearDone() {
   const doneIds = todos.filter(t => t.done).map(t => t.id);
   todos = todos.filter(t => !t.done);
-  render();
-  await DataStore.clearCompletedTodos(doneIds, isGuest, todos);
+  if (isGuest) render();
+  await DataStore.clearCompletedTodos(doneIds, isGuest, todos, currentUser?.uid);
 }
 
 function updateFilterUI() {
@@ -762,7 +869,7 @@ clearBtn.addEventListener("click", clearDone);
 // 7. УПРАВЛЕНИЕ ТЕГАМИ
 // ==========================================
 async function loadTags() {
-  tags = await DataStore.fetchTags(isGuest);
+  tags = await DataStore.fetchTags(isGuest, currentUser?.uid);
   renderTagFilters();
   renderTagsList();
 }
@@ -938,9 +1045,11 @@ document.getElementById("tag-save-btn").addEventListener("click", async () => {
   if (!name) return;
   const emoji = document.getElementById("tag-emoji-input").value.trim();
 
-  await DataStore.saveTag({ name, color: selectedColor, emoji }, editingTagId, isGuest, currentUser?.id);
-  await loadTags();
-  render();
+  await DataStore.saveTag({ name, color: selectedColor, emoji }, editingTagId, isGuest, currentUser?.uid);
+  if (isGuest) {
+    await loadTags();
+    render();
+  }
   document.getElementById("tag-modal").classList.add("hidden");
 });
 
@@ -949,8 +1058,6 @@ document.getElementById("tag-cancel-btn").addEventListener("click", () => {
 });
 
 async function deleteTag(id) {
-  await DataStore.removeTag(id, isGuest);
-  todos = todos.map(t => t.tag_id === id ? { ...t, tag_id: null } : t);
   if (selectedTagId === id) {
     selectedTagId = null;
     updateTagPickBtn();
@@ -958,8 +1065,12 @@ async function deleteTag(id) {
   if (activeTagFilter === id) {
     activeTagFilter = null;
   }
-  await loadTags();
-  render();
+  await DataStore.removeTag(id, isGuest, currentUser?.uid);
+  if (isGuest) {
+    todos = todos.map(t => t.tag_id === id ? { ...t, tag_id: null } : t);
+    await loadTags();
+    render();
+  }
 }
 
 // ==========================================

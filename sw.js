@@ -1,8 +1,8 @@
-const CACHE = 'todo-v16';
+const CACHE = 'todo-v17';
 const STATIC = [
   '/To-Do-List/style.css',
   '/To-Do-List/script.js',
-  '/To-Do-List/supabase.js',
+  '/To-Do-List/firebase.js',
   '/To-Do-List/manifest.json',
   '/To-Do-List/icons/icon-192.png',
   '/To-Do-List/icons/icon-512.png'
@@ -26,6 +26,11 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+
+  // Не кэшируем сторонние запросы (Firebase Auth / Firestore / CDN)
+  if (url.origin !== self.location.origin) {
+    return;
+  }
 
   if (e.request.mode === 'navigate' || url.pathname.endsWith('.html')) {
     e.respondWith(
