@@ -1,6 +1,17 @@
 # To-Do List
 
-A local-first task management Progressive Web App (PWA) built with Vanilla JavaScript and **Firebase** (Authentication & Cloud Firestore).  
+<div align="center">
+  <img src="https://img.shields.io/badge/HTML5-161B22?style=flat-square&logo=html5&logoColor=E34F26" height="26" alt="HTML5" />
+  <img src="https://img.shields.io/badge/CSS3-161B22?style=flat-square&logo=css3&logoColor=33A9DC" height="26" alt="CSS3" />
+  <img src="https://img.shields.io/badge/JavaScript-161B22?style=flat-square&logo=javascript&logoColor=F7DF1E" height="26" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/Firebase-161B22?style=flat-square&logo=firebase&logoColor=FFCA28" height="26" alt="Firebase" />
+  <img src="https://img.shields.io/badge/PWA-161B22?style=flat-square&logo=pwa&logoColor=8B5CF6" height="26" alt="PWA" />
+</div>
+
+<br>
+
+A local-first task management Progressive Web App (PWA) built with Vanilla JavaScript and **Firebase** (Authentication & Cloud Firestore).
+
 The application separates desktop and mobile UI layouts at the architecture level and supports offline persistence with real-time cloud synchronization.
 
 **Live Demo:** [rostislav77-hub.github.io/To-Do-List](https://rostislav77-hub.github.io/To-Do-List/)
@@ -59,3 +70,9 @@ The project has no build step and runs directly on any static server (e.g., VS C
 1. Clone the repository and open the folder in your editor.
 2. Start a local server on `localhost` (required by Firebase Auth for Google sign-in).
 3. Note: `manifest.json` and `sw.js` use `/To-Do-List/` paths configured for GitHub Pages deployment.
+
+---
+
+<div align="center">
+  <i>Made with ❤️ by Rostyslav</i>
+</div>
