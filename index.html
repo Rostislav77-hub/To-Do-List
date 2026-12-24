@@ -167,15 +167,21 @@
           <div class="sidebar-tags-list" id="sidebar-tags-list"></div>
         </div>
 
-        <!-- Низ сайдбара: единый блок аккаунта + всплывающее меню -->
+        <!-- Низ сайдбара в стиле Discord: профиль слева + быстрые кнопки справа -->
         <div class="sidebar-footer">
           <div class="profile-popover hidden" id="profile-popover">
-            <button class="popover-item" id="popover-settings-btn" type="button">
+            <div class="popover-account-head">
+              <span class="popover-account-email" id="popover-account-email">Гость</span>
+              <span class="popover-account-sub" id="popover-account-sub">Локальный режим</span>
+            </div>
+
+            <div class="popover-divider"></div>
+
+            <button class="popover-item" id="popover-changelog-btn" type="button">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="3"></circle>
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"></path>
               </svg>
-              <span>Настройки</span>
+              <span>Что нового</span>
             </button>
 
             <button class="popover-item theme-toggle-btn" id="popover-theme-btn" type="button">
@@ -206,20 +212,45 @@
             </button>
           </div>
 
-          <button class="sidebar-user-card" id="sidebar-user-card" type="button" title="Меню аккаунта">
-            <div class="sidebar-avatar-wrap">
-              <div class="sidebar-avatar" id="sidebar-avatar">Г</div>
-              <span class="sidebar-status-dot" id="sidebar-status-dot"></span>
+          <div class="sidebar-dock">
+            <button class="sidebar-user-card" id="sidebar-user-card" type="button" title="Профиль и аккаунт">
+              <div class="sidebar-avatar-wrap">
+                <div class="sidebar-avatar" id="sidebar-avatar">Г</div>
+                <span class="sidebar-status-dot" id="sidebar-status-dot"></span>
+              </div>
+              <div class="sidebar-user-meta">
+                <span class="sidebar-user-email" id="sidebar-user-email">Гость</span>
+                <span class="sidebar-user-status" id="sidebar-user-status">Локальный режим</span>
+              </div>
+            </button>
+
+            <div class="sidebar-dock-actions">
+              <button class="dock-icon-btn theme-toggle-btn dock-theme-btn" id="dock-theme-btn" title="Сменить тему" type="button">
+                <svg class="icon-sun hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="5"></circle>
+                  <line x1="12" y1="1" x2="12" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="23"></line>
+                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                  <line x1="1" y1="12" x2="3" y2="12"></line>
+                  <line x1="21" y1="12" x2="23" y2="12"></line>
+                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                </svg>
+                <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+              </button>
+
+              <button class="dock-icon-btn dock-settings-btn" id="dock-settings-btn" title="Настройки" type="button">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+                <span class="dock-update-dot hidden" id="dock-update-dot"></span>
+              </button>
             </div>
-            <div class="sidebar-user-meta">
-              <span class="sidebar-user-email" id="sidebar-user-email">Гость</span>
-              <span class="sidebar-user-status" id="sidebar-user-status">Локальный режим</span>
-            </div>
-            <svg class="sidebar-user-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="7 15 12 20 17 15"></polyline>
-              <polyline points="7 9 12 4 17 9"></polyline>
-            </svg>
-          </button>
+          </div>
         </div>
       </aside>
 
@@ -451,6 +482,25 @@
                     </div>
                   </div>
 
+                  <div class="settings-row hidden" id="pwa-fallback-section">
+                    <div class="settings-row-left-icon">
+                      <div class="row-icon-box">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                          <line x1="8" y1="21" x2="16" y2="21"></line>
+                          <line x1="12" y1="17" x2="12" y2="21"></line>
+                        </svg>
+                      </div>
+                      <div class="settings-row-info">
+                        <span class="settings-row-title">Веб-приложение (PWA)</span>
+                        <span class="settings-row-desc">Установка на рабочий стол или управление копией</span>
+                      </div>
+                    </div>
+                    <button class="settings-outline-btn" id="pwa-manage-btn" type="button">
+                      <span>Как установить</span>
+                    </button>
+                  </div>
+
                   <div class="settings-card-divider hidden" id="app-section-divider"></div>
 
                   <div class="settings-row" id="app-version-row">
@@ -465,12 +515,17 @@
                       <div class="settings-row-info">
                         <div class="version-title-line">
                           <span class="settings-row-title">Версия приложения</span>
-                          <span class="version-pill" id="app-version-badge">v1.2.0</span>
+                          <span class="version-pill" id="app-version-badge">v1.3.0</span>
+                          <button class="changelog-link-btn" id="open-changelog-btn" type="button">Что нового</button>
                         </div>
                         <span class="settings-row-desc" id="update-status-desc">Проверка обновлений выполняется автоматически</span>
                       </div>
                     </div>
                     <button class="settings-outline-btn" id="check-update-btn" type="button">
+                      <svg class="btn-refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                      </svg>
                       <span>Проверить</span>
                     </button>
                   </div>
@@ -649,6 +704,47 @@
       <p class="reset-status-msg hidden" id="reset-password-status"></p>
       <button class="modal-close-btn" id="reset-send-btn" type="button">Отправить ссылку</button>
       <button class="modal-close-btn modal-secondary-btn" id="reset-cancel-btn" type="button">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Модальное окно «Что нового» -->
+  <div class="modal-overlay hidden" id="changelog-modal">
+    <div class="modal-card changelog-modal-card">
+      <div class="changelog-modal-head">
+        <div>
+          <p class="eyebrow" style="margin-bottom:4px">История версий</p>
+          <h2 class="modal-title" style="text-align:left">Что нового</h2>
+        </div>
+        <span class="version-pill" id="changelog-current-pill">v1.3.0</span>
+      </div>
+      <div class="changelog-list" id="changelog-list"></div>
+      <button class="modal-close-btn" id="changelog-close-btn" type="button">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- Модальное окно справки по установке/удалению PWA из браузера -->
+  <div class="modal-overlay hidden" id="pwa-manage-modal">
+    <div class="modal-card">
+      <div class="modal-icon-svg">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+      </div>
+      <h2 class="modal-title">Установка и управление PWA</h2>
+      <p class="modal-desc">Если браузер не показывает кнопку прямой установки — скорее всего приложение уже установлено или браузер требует запуска из адресной строки.</p>
+      <div class="modal-steps">
+        <p class="modal-steps-title">Установить на компьютер:</p>
+        <div class="ios-step"><span class="ios-step-num">1</span><span>Нажмите иконку <strong>«Установить»</strong> в правой части адресной строки браузера</span></div>
+        <div class="ios-step"><span class="ios-step-num">2</span><span>Или откройте меню браузера <strong>⋮ → Трансляция, сохранение и обмен → Установить страницу как приложение</strong></span></div>
+      </div>
+      <div class="modal-steps">
+        <p class="modal-steps-title">Если уже установлено и нужно удалить:</p>
+        <div class="ios-step"><span class="ios-step-num">1</span><span>Откройте установленное окно <strong>To-Do List</strong> с рабочего стола</span></div>
+        <div class="ios-step"><span class="ios-step-num">2</span><span>Нажмите <strong>⋮</strong> в правом верхнем углу окна и выберите <strong>«Удалить To-Do List»</strong></span></div>
+      </div>
+      <button class="modal-close-btn" id="pwa-manage-close-btn" type="button">Понятно</button>
     </div>
   </div>
 
