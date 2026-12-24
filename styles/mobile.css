@@ -319,3 +319,45 @@ body.device-mobile .update-toast-primary,
 body.device-mobile .update-toast-secondary {
   padding: 9px 14px;
 }
+
+/* Действия карточки задачи на мобильном: аккуратно внизу без сжатия заголовка */
+body.device-mobile .todo-item {
+  flex-wrap: wrap;
+}
+
+body.device-mobile .todo-actions {
+  flex-basis: 100%;
+  justify-content: flex-end;
+  padding-left: 36px;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  gap: 6px;
+}
+
+body.device-mobile .todo-act-btn {
+  width: 34px;
+  height: 30px;
+}
+
+body.device-mobile .todo-note-view {
+  flex-direction: column;
+  gap: 6px;
+}
+
+body.device-mobile .todo-note-edit-inline {
+  align-self: flex-end;
+}
+
+/* Плашка отмены удаления над нижней навигацией */
+body.device-mobile .undo-toast {
+  left: 12px;
+  right: 12px;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  justify-content: space-between;
+}
+
+body.device-mobile .undo-toast-text {
+  flex: 1;
+  max-width: none;
+}

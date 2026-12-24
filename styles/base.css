@@ -2359,3 +2359,396 @@ header h1 span {
   border-color: rgba(76, 175, 130, 0.32);
   color: var(--green);
 }
+
+/* =========================================
+   УЛУЧШЕННЫЕ КАРТОЧКИ ЗАДАЧ: PIN, INLINE EDIT, ЗАМЕТКИ, UNDO
+   ========================================= */
+
+.todo-item.is-pinned {
+  border-color: rgba(232, 168, 56, 0.34);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.todo-item.is-editing {
+  border-color: rgba(232, 168, 56, 0.55);
+  box-shadow: 0 0 0 3px rgba(232, 168, 56, 0.1);
+}
+
+.todo-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.todo-pin-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.todo-pin-badge svg {
+  width: 13px;
+  height: 13px;
+}
+
+.todo-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+/* Компактный бейдж заметки в метаданных */
+.todo-note-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 8px;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.71rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.16s, border-color 0.16s, background 0.16s;
+}
+
+.todo-note-badge:hover,
+.todo-note-badge.open {
+  color: var(--accent);
+  border-color: rgba(232, 168, 56, 0.42);
+  background: rgba(232, 168, 56, 0.08);
+}
+
+/* Панель действий карточки */
+.todo-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-top: -2px;
+}
+
+.todo-act-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.16s ease, background 0.16s ease, opacity 0.16s ease;
+}
+
+.todo-act-btn:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.todo-act-btn.pin-btn.active {
+  color: var(--accent);
+  background: rgba(232, 168, 56, 0.12);
+}
+
+.todo-act-btn.note-btn.has-note {
+  color: var(--accent);
+}
+
+.todo-act-btn.del-btn:hover {
+  color: var(--accent2);
+  background: rgba(242, 95, 76, 0.12);
+}
+
+/* Inline-редактирование заголовка задачи */
+.todo-inline-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.todo-inline-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px !important;
+  padding: 0 11px !important;
+  border-radius: 10px !important;
+  font-size: 0.92rem !important;
+  background: var(--bg) !important;
+  border-color: var(--accent) !important;
+}
+
+.todo-inline-edit-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.todo-inline-save,
+.todo-inline-cancel {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.todo-inline-save {
+  color: var(--green);
+  border-color: rgba(76, 175, 130, 0.35);
+}
+
+.todo-inline-save:hover {
+  background: rgba(76, 175, 130, 0.14);
+}
+
+.todo-inline-cancel:hover {
+  color: var(--accent2);
+  border-color: rgba(242, 95, 76, 0.35);
+  background: rgba(242, 95, 76, 0.1);
+}
+
+/* Просмотр и редактор заметки */
+.todo-note-view {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  animation: noteReveal 0.18s ease;
+}
+
+@keyframes noteReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.todo-note-content {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+.todo-note-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.todo-note-link:hover {
+  opacity: 0.85;
+}
+
+.todo-note-edit-inline {
+  background: none;
+  border: none;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s, background 0.15s;
+}
+
+.todo-note-edit-inline:hover {
+  color: var(--accent);
+  background: rgba(232, 168, 56, 0.1);
+}
+
+.todo-note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 11px;
+  background: var(--bg);
+  border: 1px solid rgba(232, 168, 56, 0.42);
+}
+
+.todo-note-textarea {
+  width: 100%;
+  min-height: 72px;
+  max-height: 220px;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.todo-note-textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+.todo-note-editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.todo-note-hint {
+  font-size: 0.72rem;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.todo-note-editor-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.todo-note-cancel,
+.todo-note-save {
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 5px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.todo-note-cancel {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.todo-note-cancel:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+.todo-note-save {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none;
+  color: #0f0e17;
+  font-weight: 600;
+}
+
+.todo-note-save:hover {
+  opacity: 0.92;
+}
+
+/* Плашка отмены удаления (Undo) */
+.undo-toast {
+  position: fixed;
+  z-index: 170;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 11px 14px 13px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  animation: toastSlideIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.undo-toast-text {
+  font-size: 0.83rem;
+  color: var(--text);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undo-toast-btn {
+  background: rgba(232, 168, 56, 0.16);
+  border: 1px solid rgba(232, 168, 56, 0.35);
+  border-radius: 8px;
+  color: var(--accent);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.79rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.undo-toast-btn:hover {
+  background: rgba(232, 168, 56, 0.25);
+  border-color: var(--accent);
+}
+
+.undo-toast-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  padding: 4px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.undo-toast-close:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.undo-toast-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2.5px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  transform-origin: left center;
+}
+
+@keyframes undoCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
