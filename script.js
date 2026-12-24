@@ -411,12 +411,25 @@ navBtns.forEach(btn => btn.addEventListener("click", () => showPage(btn.dataset.
 // ==========================================
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
 const isInStandaloneMode = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+const installSectionEl = document.getElementById("install-section");
+const uninstallSectionEl = document.getElementById("uninstall-section");
+const iosInstallSectionEl = document.getElementById("ios-install-section");
+const appSectionDivider = document.getElementById("app-section-divider");
+
+function syncAppSectionDivider() {
+  const hasTopRow =
+    (installSectionEl && !installSectionEl.classList.contains("hidden")) ||
+    (uninstallSectionEl && !uninstallSectionEl.classList.contains("hidden")) ||
+    (iosInstallSectionEl && !iosInstallSectionEl.classList.contains("hidden"));
+  appSectionDivider?.classList.toggle("hidden", !hasTopRow);
+}
 
 if (isInStandaloneMode) {
-  document.getElementById("uninstall-section").style.display = "block";
+  uninstallSectionEl?.classList.remove("hidden");
 } else if (isIOS) {
-  document.getElementById("ios-install-section").style.display = "block";
+  iosInstallSectionEl?.classList.remove("hidden");
 }
+syncAppSectionDivider();
 
 let deferredInstallPrompt = null;
 
@@ -424,20 +437,23 @@ window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   if (isIOS || isInStandaloneMode) return;
   deferredInstallPrompt = e;
-  document.getElementById("install-section").style.display = "block";
+  installSectionEl?.classList.remove("hidden");
+  syncAppSectionDivider();
 });
 
 window.addEventListener("appinstalled", () => {
-  document.getElementById("install-section").style.display = "none";
+  installSectionEl?.classList.add("hidden");
   deferredInstallPrompt = null;
+  syncAppSectionDivider();
 });
 
-document.getElementById("install-btn").addEventListener("click", async () => {
+document.getElementById("install-btn")?.addEventListener("click", async () => {
   if (!deferredInstallPrompt) return;
   deferredInstallPrompt.prompt();
   await deferredInstallPrompt.userChoice;
   deferredInstallPrompt = null;
-  document.getElementById("install-section").style.display = "none";
+  installSectionEl?.classList.add("hidden");
+  syncAppSectionDivider();
 });
 
 document.getElementById("uninstall-btn").addEventListener("click", () => {
@@ -1614,8 +1630,350 @@ function animatePlaceholder() {
 }
 animatePlaceholder();
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/To-Do-List/sw.js");
-  });
-}
+// ==========================================
+// 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA (UpdateManager)
+// ==========================================
+const UpdateManager = {
+  FALLBACK_VERSION: "1.2.0",
+  CHECK_COOLDOWN_MS: 5 * 60 * 1000,
+  POLL_INTERVAL_MS: 10 * 60 * 1000,
+  STORAGE_VERSION_KEY: "app_installed_version",
+  SESSION_RELOAD_KEY: "app_manual_reloaded_version",
+
+  sessionVersion: null,
+  pendingUpdate: null,
+  dismissedVersion: null,
+  lastCheckAt: 0,
+  isChecking: false,
+  swReg: null,
+  changelogTimer: null,
+
+  els: {
+    badge: document.getElementById("app-version-badge"),
+    statusDesc: document.getElementById("update-status-desc"),
+    rowIcon: document.getElementById("update-row-icon"),
+    checkBtn: document.getElementById("check-update-btn"),
+    toast: document.getElementById("update-toast"),
+    toastIcon: document.getElementById("update-toast-icon"),
+    toastTitle: document.getElementById("update-toast-title"),
+    toastMessage: document.getElementById("update-toast-message"),
+    toastActions: document.getElementById("update-toast-actions"),
+    toastApply: document.getElementById("update-toast-apply"),
+    toastLater: document.getElementById("update-toast-later"),
+    toastClose: document.getElementById("update-toast-close")
+  },
+
+  async fetchRemoteVersion() {
+    const res = await fetch(`./version.json?t=${Date.now()}`, {
+      cache: "no-store",
+      credentials: "same-origin"
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const version = String(data.version || "").trim();
+    if (!version) throw new Error("Empty version");
+    const type = ["minor", "major", "critical"].includes(data.type) ? data.type : "minor";
+    const message = String(data.message || "").trim();
+    return { version, type, message };
+  },
+
+  setBadge(version) {
+    if (this.els.badge && version) {
+      this.els.badge.textContent = `v${version}`;
+    }
+  },
+
+  setStatus(text, tone = "") {
+    if (!this.els.statusDesc) return;
+    this.els.statusDesc.textContent = text;
+    this.els.statusDesc.className = "settings-row-desc" + (tone ? ` status-${tone}` : "");
+  },
+
+  setSettingsActionMode(hasUpdate, version = "") {
+    const btn = this.els.checkBtn;
+    if (!btn) return;
+
+    this.els.rowIcon?.classList.toggle("has-update", hasUpdate);
+
+    if (hasUpdate) {
+      btn.className = "settings-accent-btn";
+      btn.innerHTML = `<span>Обновить до v${escapeHtml(version)}</span>`;
+    } else {
+      btn.className = "settings-outline-btn";
+      btn.innerHTML = `<span>Проверить</span>`;
+    }
+  },
+
+  prefetchInServiceWorker(timeoutMs = 2500) {
+    return new Promise((resolve) => {
+      const worker = navigator.serviceWorker?.controller || this.swReg?.active;
+      if (!worker) {
+        resolve();
+        return;
+      }
+
+      let done = false;
+      const finish = () => {
+        if (!done) {
+          done = true;
+          resolve();
+        }
+      };
+
+      const timer = setTimeout(finish, timeoutMs);
+      try {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => {
+          clearTimeout(timer);
+          finish();
+        };
+        worker.postMessage({ type: "PREFETCH_UPDATE" }, [channel.port2]);
+      } catch (_) {
+        clearTimeout(timer);
+        finish();
+      }
+    });
+  },
+
+  hideToast(rememberDismiss = false) {
+    if (this.changelogTimer) {
+      clearTimeout(this.changelogTimer);
+      this.changelogTimer = null;
+    }
+    if (rememberDismiss && this.pendingUpdate) {
+      this.dismissedVersion = this.pendingUpdate.version;
+    }
+    this.els.toast?.classList.add("hidden");
+  },
+
+  showToast({ mode, title, message, applyLabel = "Обновить", showActions = true }) {
+    const { toast, toastIcon, toastTitle, toastMessage, toastActions, toastApply } = this.els;
+    if (!toast) return;
+
+    if (this.changelogTimer) {
+      clearTimeout(this.changelogTimer);
+      this.changelogTimer = null;
+    }
+
+    toast.classList.remove("mode-major", "mode-critical", "mode-changelog");
+    toast.classList.add(`mode-${mode}`);
+
+    if (toastIcon) {
+      if (mode === "changelog") {
+        toastIcon.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+      } else if (mode === "critical") {
+        toastIcon.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`;
+      } else {
+        toastIcon.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`;
+      }
+    }
+
+    if (toastTitle) toastTitle.textContent = title;
+    if (toastMessage) {
+      toastMessage.textContent = message;
+      toastMessage.classList.toggle("hidden", !message);
+    }
+    if (toastActions) {
+      toastActions.classList.toggle("hidden", !showActions);
+    }
+    if (toastApply) {
+      toastApply.disabled = false;
+      toastApply.textContent = applyLabel;
+    }
+
+    toast.classList.remove("hidden");
+
+    if (mode === "changelog") {
+      this.changelogTimer = setTimeout(() => this.hideToast(false), 9000);
+    }
+  },
+
+  async applyPendingUpdate() {
+    if (this.els.toastApply) {
+      this.els.toastApply.disabled = true;
+      this.els.toastApply.textContent = "Обновляем…";
+    }
+    if (this.els.checkBtn) {
+      this.els.checkBtn.disabled = true;
+      this.els.checkBtn.innerHTML = "<span>Обновляем…</span>";
+    }
+
+    if (this.pendingUpdate?.version) {
+      sessionStorage.setItem(this.SESSION_RELOAD_KEY, this.pendingUpdate.version);
+    }
+
+    try {
+      await this.swReg?.update();
+    } catch (_) {}
+
+    await this.prefetchInServiceWorker(2500);
+    window.location.reload();
+  },
+
+  async check({ isInitial = false, manual = false } = {}) {
+    if (this.isChecking) return;
+
+    const now = Date.now();
+    if (!isInitial && !manual && now - this.lastCheckAt < this.CHECK_COOLDOWN_MS) {
+      return;
+    }
+
+    this.isChecking = true;
+    this.lastCheckAt = now;
+
+    if (manual && this.els.checkBtn) {
+      this.els.checkBtn.disabled = true;
+      this.els.checkBtn.innerHTML = "<span>Проверяем…</span>";
+      this.setStatus("Проверяем наличие обновлений…");
+    }
+
+    if (!isInitial) {
+      this.swReg?.update().catch(() => {});
+    }
+
+    try {
+      const remote = await this.fetchRemoteVersion();
+
+      if (isInitial) {
+        const prevInstalled = localStorage.getItem(this.STORAGE_VERSION_KEY);
+        const manualReloaded = sessionStorage.getItem(this.SESSION_RELOAD_KEY);
+        if (manualReloaded) sessionStorage.removeItem(this.SESSION_RELOAD_KEY);
+
+        this.sessionVersion = remote.version;
+        localStorage.setItem(this.STORAGE_VERSION_KEY, remote.version);
+        this.setBadge(remote.version);
+        this.setStatus("Установлена актуальная версия", "ok");
+        this.setSettingsActionMode(false);
+
+        // Если пользователь открыл приложение после перерыва и уже получил major/critical обновление —
+        // один раз мягко показываем «Что нового»
+        if (
+          prevInstalled &&
+          prevInstalled !== remote.version &&
+          manualReloaded !== remote.version &&
+          (remote.type === "major" || remote.type === "critical") &&
+          remote.message
+        ) {
+          this.showToast({
+            mode: "changelog",
+            title: `Обновлено до v${remote.version}`,
+            message: remote.message,
+            showActions: false
+          });
+        }
+        return;
+      }
+
+      if (!this.sessionVersion) {
+        this.sessionVersion = localStorage.getItem(this.STORAGE_VERSION_KEY) || this.FALLBACK_VERSION;
+      }
+
+      if (remote.version === this.sessionVersion) {
+        this.pendingUpdate = null;
+        this.setBadge(remote.version);
+        this.setSettingsActionMode(false);
+        this.setStatus(
+          manual ? `Установлена последняя версия (v${remote.version})` : "Установлена актуальная версия",
+          "ok"
+        );
+        return;
+      }
+
+      // Найдена новая версия, пока приложение открыто
+      this.pendingUpdate = remote;
+      this.prefetchInServiceWorker(2500);
+
+      const statusLine = remote.message
+        ? `Доступна v${remote.version} — ${remote.message}`
+        : `Доступна новая версия v${remote.version}`;
+      this.setStatus(statusLine, "update");
+      this.setSettingsActionMode(true, remote.version);
+
+      if (remote.type === "critical") {
+        if (manual || this.dismissedVersion !== remote.version) {
+          this.showToast({
+            mode: "critical",
+            title: `Важное обновление v${remote.version}`,
+            message: remote.message || "Рекомендуем обновиться сейчас для стабильной работы.",
+            applyLabel: "Обновить сейчас",
+            showActions: true
+          });
+        }
+      } else if (remote.type === "major") {
+        if (manual || this.dismissedVersion !== remote.version) {
+          this.showToast({
+            mode: "major",
+            title: `Вышло обновление v${remote.version}`,
+            message: remote.message || "Рекомендуем обновиться, чтобы получить новые возможности.",
+            applyLabel: "Обновить",
+            showActions: true
+          });
+        }
+      } else {
+        // minor: тихо обновится при следующем запуске, но в настройках кнопка «Обновить» уже доступна
+        if (!manual) {
+          this.setStatus(`Готова v${remote.version} — применится при следующем запуске`, "update");
+        }
+      }
+    } catch (_) {
+      if (isInitial) {
+        this.sessionVersion = localStorage.getItem(this.STORAGE_VERSION_KEY) || this.FALLBACK_VERSION;
+        this.setBadge(this.sessionVersion);
+        this.setStatus("Офлайн-режим • проверка при подключении");
+      } else if (manual) {
+        this.setStatus("Не удалось проверить обновления — проверьте интернет", "error");
+      }
+    } finally {
+      this.isChecking = false;
+      if (this.els.checkBtn) {
+        this.els.checkBtn.disabled = false;
+        if (!this.pendingUpdate) {
+          this.setSettingsActionMode(false);
+        } else {
+          this.setSettingsActionMode(true, this.pendingUpdate.version);
+        }
+      }
+    }
+  },
+
+  init() {
+    const initialKnown = localStorage.getItem(this.STORAGE_VERSION_KEY) || this.FALLBACK_VERSION;
+    this.setBadge(initialKnown);
+
+    this.els.checkBtn?.addEventListener("click", () => {
+      if (this.pendingUpdate) {
+        this.applyPendingUpdate();
+      } else {
+        this.check({ manual: true });
+      }
+    });
+
+    this.els.toastApply?.addEventListener("click", () => this.applyPendingUpdate());
+    this.els.toastLater?.addEventListener("click", () => this.hideToast(true));
+    this.els.toastClose?.addEventListener("click", () => this.hideToast(true));
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker
+          .register("./sw.js", { updateViaCache: "none" })
+          .then((reg) => {
+            this.swReg = reg;
+          })
+          .catch((err) => console.warn("SW registration skipped:", err));
+      });
+    }
+
+    this.check({ isInitial: true });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        this.check();
+      }
+    });
+
+    window.addEventListener("online", () => this.check());
+    setInterval(() => this.check(), this.POLL_INTERVAL_MS);
+  }
+};
+
+UpdateManager.init();
