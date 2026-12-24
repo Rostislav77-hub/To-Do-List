@@ -196,18 +196,76 @@ body.device-desktop .sidebar-tags-list {
   padding-right: 2px;
 }
 
-body.device-desktop .sidebar-tags-empty {
-  font-size: 0.78rem;
+body.device-desktop .sidebar-empty-cta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px dashed var(--border);
+  background: none;
   color: var(--muted);
-  opacity: 0.7;
-  padding: 6px 10px;
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.18s, border-color 0.18s, background 0.18s;
 }
 
-body.device-desktop .sidebar-tag-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex-shrink: 0;
+body.device-desktop .sidebar-empty-cta:hover {
+  color: var(--accent);
+  border-color: rgba(232, 168, 56, 0.45);
+  background: rgba(232, 168, 56, 0.06);
+}
+
+body.device-desktop .sidebar-tag-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+body.device-desktop .sidebar-tag-edit-btn {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--sidebar-bg);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+body.device-desktop .sidebar-tag-row:hover .sidebar-tag-edit-btn,
+body.device-desktop .sidebar-tag-edit-btn:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.device-desktop .sidebar-tag-row:hover .sidebar-badge {
+  opacity: 0;
+}
+
+body.device-desktop .sidebar-tag-edit-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+body.device-desktop .sidebar-untagged-btn {
+  margin-top: 4px;
+  opacity: 0.85;
+}
+
+body.device-desktop .sidebar-untagged-btn:hover,
+body.device-desktop .sidebar-untagged-btn.active {
+  opacity: 1;
 }
 
 /* Футер сайдбара в стиле Discord (профиль слева + иконки справа) */
@@ -498,7 +556,8 @@ body.device-desktop.sidebar-collapsed .sidebar-brand,
 body.device-desktop.sidebar-collapsed .sidebar-section-title,
 body.device-desktop.sidebar-collapsed .sidebar-label,
 body.device-desktop.sidebar-collapsed .sidebar-badge,
-body.device-desktop.sidebar-collapsed .sidebar-tags-empty,
+body.device-desktop.sidebar-collapsed .sidebar-empty-cta,
+body.device-desktop.sidebar-collapsed .sidebar-tag-edit-btn,
 body.device-desktop.sidebar-collapsed .sidebar-user-meta,
 body.device-desktop.sidebar-collapsed .sidebar-user-chevron {
   display: none;
@@ -538,9 +597,13 @@ body.device-desktop.sidebar-collapsed .sidebar-tags-list {
   padding-right: 0;
 }
 
-body.device-desktop.sidebar-collapsed .sidebar-tag-dot {
-  width: 11px;
-  height: 11px;
+body.device-desktop.sidebar-collapsed .sidebar-tags-list .tag-dot {
+  width: 10px;
+  height: 10px;
+}
+
+body.device-desktop.sidebar-collapsed .sidebar-tag-row {
+  justify-content: center;
 }
 
 body.device-desktop.sidebar-collapsed .sidebar-footer {
@@ -625,8 +688,16 @@ body.device-desktop header h1 {
 body.device-desktop .desktop-active-tag-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 12px;
+}
+
+body.device-desktop .desktop-active-tag-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 body.device-desktop .clear-tag-filter-btn {
@@ -688,13 +759,23 @@ body.device-desktop .del-btn:focus-visible {
   opacity: 1;
 }
 
-/* В настройках на ПК кнопки редактирования/удаления тега мягко подсвечиваются при наведении */
-body.device-desktop .tag-list-actions {
-  opacity: 0.55;
+/* На карточке задачи кнопка «+ тег» мягко появляется при наведении на ПК */
+body.device-desktop .add-tag-to-item {
+  opacity: 0.45;
+}
+
+body.device-desktop .todo-item:hover .add-tag-to-item,
+body.device-desktop .add-tag-to-item:focus-visible {
+  opacity: 1;
+}
+
+/* В настройках на ПК кнопки действий тега мягко подсвечиваются при наведении */
+body.device-desktop .settings-tag-actions {
+  opacity: 0.65;
   transition: opacity 0.18s ease;
 }
 
-body.device-desktop .tag-list-item:hover .tag-list-actions {
+body.device-desktop .settings-tag-row:hover .settings-tag-actions {
   opacity: 1;
 }
 
