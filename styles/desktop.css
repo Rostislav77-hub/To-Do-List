@@ -587,3 +587,11 @@ body.device-desktop .tag-list-item:hover .tag-list-actions {
 body.device-desktop .modal-overlay {
   align-items: center;
 }
+
+/* Плашка обновлений в правом нижнем углу на ПК */
+body.device-desktop .update-toast {
+  right: 24px;
+  bottom: 24px;
+  width: 360px;
+  max-width: calc(100vw - 48px);
+}

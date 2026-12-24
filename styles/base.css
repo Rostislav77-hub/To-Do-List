@@ -1613,3 +1613,212 @@ header h1 span {
   border-color: var(--muted);
   opacity: 1;
 }
+
+/* =========================================
+   ВЕРСИЯ ПРИЛОЖЕНИЯ И ПЛАШКА ОБНОВЛЕНИЙ
+   ========================================= */
+
+.ios-inline-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+
+.version-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.version-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-row-desc.status-ok {
+  color: var(--green);
+}
+
+.settings-row-desc.status-update {
+  color: var(--accent);
+}
+
+.settings-row-desc.status-error {
+  color: var(--accent2);
+}
+
+.row-icon-box.has-update {
+  color: var(--accent);
+  border-color: rgba(232, 168, 56, 0.4);
+  background: rgba(232, 168, 56, 0.12);
+}
+
+/* Всплывающая плашка обновлений */
+.update-toast {
+  position: fixed;
+  z-index: 160;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  animation: toastSlideIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.update-toast.mode-major {
+  border-color: rgba(232, 168, 56, 0.4);
+}
+
+.update-toast.mode-critical {
+  border-color: rgba(242, 95, 76, 0.55);
+}
+
+.update-toast.mode-changelog {
+  border-color: rgba(76, 175, 130, 0.4);
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.update-toast-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(232, 168, 56, 0.12);
+  border: 1px solid rgba(232, 168, 56, 0.28);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.update-toast.mode-critical .update-toast-icon {
+  background: rgba(242, 95, 76, 0.14);
+  border-color: rgba(242, 95, 76, 0.35);
+  color: var(--accent2);
+}
+
+.update-toast.mode-changelog .update-toast-icon {
+  background: rgba(76, 175, 130, 0.14);
+  border-color: rgba(76, 175, 130, 0.32);
+  color: var(--green);
+}
+
+.update-toast-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.update-toast-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.update-toast-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.update-toast-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: color 0.15s, background 0.15s;
+}
+
+.update-toast-close:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.update-toast-message {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.update-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.update-toast-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none;
+  border-radius: 9px;
+  color: #0f0e17;
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.15s;
+}
+
+.update-toast-primary:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.update-toast-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.update-toast-secondary {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.update-toast-secondary:hover {
+  color: var(--text);
+  border-color: var(--muted);
+  background: var(--bg);
+}

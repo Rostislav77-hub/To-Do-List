@@ -273,3 +273,21 @@ body.device-mobile .modal-card {
   padding: 24px 20px;
   border-radius: 22px;
 }
+
+/* Плашка обновлений над нижней навигацией на телефоне */
+body.device-mobile .update-toast {
+  left: 12px;
+  right: 12px;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  padding: 14px;
+}
+
+body.device-mobile .update-toast-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+body.device-mobile .update-toast-primary,
+body.device-mobile .update-toast-secondary {
+  padding: 9px 14px;
+}
