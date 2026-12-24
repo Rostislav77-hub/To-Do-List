@@ -1,4 +1,4 @@
-const CACHE = 'todo-v19';
+const CACHE = 'todo-v20';
 const STATIC = [
   '/To-Do-List/styles/base.css',
   '/To-Do-List/styles/desktop.css',

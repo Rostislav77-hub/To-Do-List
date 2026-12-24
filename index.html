@@ -66,7 +66,10 @@
           <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="off"/>
         </div>
         <div class="field-group">
-          <label>Пароль</label>
+          <div class="field-label-row">
+            <label for="auth-password">Пароль</label>
+            <button class="forgot-password-link" id="forgot-password-btn" type="button">Забыли пароль?</button>
+          </div>
           <div class="password-wrap">
             <input type="password" id="auth-password" placeholder="Минимум 6 символов" autocomplete="new-password"/>
             <button class="eye-btn" id="eye-btn" type="button" tabindex="-1">
@@ -379,43 +382,7 @@
                 </div>
               </section>
 
-              <!-- Блок 2: Аккаунт -->
-              <section class="settings-group">
-                <p class="settings-group-title">Аккаунт</p>
-                <div class="settings-card">
-                  <div class="settings-row" id="account-ui-authorized">
-                    <div class="account-inline">
-                      <div class="account-avatar" id="account-avatar"></div>
-                      <div class="account-info">
-                        <span class="account-email" id="settings-user-email"></span>
-                        <span class="account-badge">
-                          <span class="status-dot-inline"></span>
-                          Firebase • синхронизация активна
-                        </span>
-                      </div>
-                    </div>
-                    <button class="settings-outline-btn danger" id="settings-logout-btn" type="button">
-                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M11 11l3-3-3-3M14 8H6"/>
-                      </svg>
-                      <span>Выйти</span>
-                    </button>
-                  </div>
-
-                  <div class="settings-row hidden" id="account-ui-guest">
-                    <div class="account-inline">
-                      <div class="account-avatar guest-avatar">Г</div>
-                      <div class="account-info">
-                        <span class="account-email">Локальный режим (Гость)</span>
-                        <span class="account-hint">Данные хранятся только в этом браузере</span>
-                      </div>
-                    </div>
-                    <button class="settings-accent-btn" id="guest-login-btn" type="button">Войти</button>
-                  </div>
-                </div>
-              </section>
-
-              <!-- Блок 3: Теги -->
+              <!-- Блок 2: Теги -->
               <section class="settings-group" id="tags-settings-section">
                 <div class="settings-group-header">
                   <p class="settings-group-title">Теги</p>
@@ -426,7 +393,7 @@
                 </div>
               </section>
 
-              <!-- Блок 4: Приложение (PWA) -->
+              <!-- Блок 3: Приложение (PWA) -->
               <section class="settings-group" id="install-section" style="display:none">
                 <p class="settings-group-title">Приложение</p>
                 <div class="settings-card">
@@ -489,6 +456,60 @@
                   <div class="ios-step">
                     <span class="ios-step-num">3</span>
                     <span>Нажми <strong>«Добавить»</strong></span>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Блок 4: Аккаунт (в самом низу) -->
+              <section class="settings-group">
+                <p class="settings-group-title">Аккаунт</p>
+                <div class="settings-card">
+                  <div class="account-authorized-wrap" id="account-ui-authorized">
+                    <div class="settings-row">
+                      <div class="account-inline">
+                        <div class="account-avatar" id="account-avatar"></div>
+                        <div class="account-info">
+                          <span class="account-email" id="settings-user-email"></span>
+                          <span class="account-badge">
+                            <span class="status-dot-inline"></span>
+                            Firebase • синхронизация активна
+                          </span>
+                        </div>
+                      </div>
+                      <button class="settings-outline-btn danger" id="settings-logout-btn" type="button">
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M11 11l3-3-3-3M14 8H6"/>
+                        </svg>
+                        <span>Выйти</span>
+                      </button>
+                    </div>
+
+                    <div class="settings-card-divider"></div>
+
+                    <div class="settings-row settings-row-password">
+                      <div class="settings-row-info">
+                        <span class="settings-row-title">Пароль</span>
+                        <span class="settings-row-desc" id="settings-password-desc">Отправить ссылку для смены пароля на вашу почту</span>
+                      </div>
+                      <button class="settings-outline-btn" id="settings-reset-password-btn" type="button">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+                        </svg>
+                        <span>Сбросить пароль</span>
+                      </button>
+                    </div>
+                    <p class="settings-status-msg hidden" id="settings-password-status"></p>
+                  </div>
+
+                  <div class="settings-row hidden" id="account-ui-guest">
+                    <div class="account-inline">
+                      <div class="account-avatar guest-avatar">Г</div>
+                      <div class="account-info">
+                        <span class="account-email">Локальный режим (Гость)</span>
+                        <span class="account-hint">Данные хранятся только в этом браузере</span>
+                      </div>
+                    </div>
+                    <button class="settings-accent-btn" id="guest-login-btn" type="button">Войти</button>
                   </div>
                 </div>
               </section>
@@ -591,6 +612,26 @@
       </div>
       <button class="modal-close-btn" id="tag-save-btn" type="button">Сохранить</button>
       <button class="modal-close-btn" id="tag-cancel-btn" style="background:transparent;color:var(--muted);border:1px solid var(--border);margin-top:8px" type="button">Отмена</button>
+    </div>
+  </div>
+
+  <!-- Модальное окно сброса пароля -->
+  <div class="modal-overlay hidden" id="reset-password-modal">
+    <div class="modal-card">
+      <div class="modal-icon-svg">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+        </svg>
+      </div>
+      <h2 class="modal-title">Сброс пароля</h2>
+      <p class="modal-desc">Введите email, привязанный к аккаунту — мы отправим ссылку для создания нового пароля.</p>
+      <div class="field-group" style="margin-bottom:0">
+        <label for="reset-email-input">Email</label>
+        <input type="email" id="reset-email-input" placeholder="you@example.com" autocomplete="email"/>
+      </div>
+      <p class="reset-status-msg hidden" id="reset-password-status"></p>
+      <button class="modal-close-btn" id="reset-send-btn" type="button">Отправить ссылку</button>
+      <button class="modal-close-btn modal-secondary-btn" id="reset-cancel-btn" type="button">Закрыть</button>
     </div>
   </div>
 

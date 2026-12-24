@@ -1489,3 +1489,127 @@ header h1 span {
   justify-content: center;
   padding: 6px 0 2px;
 }
+
+/* =========================================
+   СБРОС ПАРОЛЯ И ВНУТРЕННИЕ СТРОКИ АККАУНТА
+   ========================================= */
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.forgot-password-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.forgot-password-link:hover {
+  color: var(--accent);
+}
+
+.forgot-password-link.highlight {
+  color: var(--accent);
+}
+
+.account-authorized-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-card-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 16px 0;
+}
+
+.settings-outline-btn:not(.danger):hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(232, 168, 56, 0.08);
+}
+
+.settings-outline-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.settings-outline-btn:disabled:hover {
+  border-color: var(--border);
+  color: var(--text);
+  background: none;
+}
+
+.settings-status-msg {
+  margin-top: 12px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+.settings-status-msg.success {
+  color: var(--green);
+  background: rgba(76, 175, 130, 0.1);
+  border: 1px solid rgba(76, 175, 130, 0.25);
+}
+
+.settings-status-msg.error {
+  color: var(--accent2);
+  background: rgba(242, 95, 76, 0.1);
+  border: 1px solid rgba(242, 95, 76, 0.25);
+}
+
+.modal-desc {
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.reset-status-msg {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  padding: 10px 12px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.reset-status-msg.success {
+  color: var(--green);
+  background: rgba(76, 175, 130, 0.1);
+  border: 1px solid rgba(76, 175, 130, 0.25);
+}
+
+.reset-status-msg.error {
+  color: var(--accent2);
+  background: rgba(242, 95, 76, 0.1);
+  border: 1px solid rgba(242, 95, 76, 0.25);
+}
+
+.modal-close-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.modal-secondary-btn {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  margin-top: 0;
+}
+
+.modal-secondary-btn:hover {
+  color: var(--text);
+  border-color: var(--muted);
+  opacity: 1;
+}

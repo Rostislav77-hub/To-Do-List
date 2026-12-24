@@ -50,6 +50,9 @@ DeviceManager.init();
 // 2. ЕДИНЫЙ СЛОЙ ХРАНЕНИЯ ДАННЫХ (DataStore)
 // ==========================================
 const hasCloud = typeof window.fbAuth !== "undefined" && typeof window.fbDb !== "undefined";
+if (hasCloud) {
+  window.fbAuth.languageCode = "ru";
+}
 
 function userTodosRef(userId) {
   return window.fbDb.collection("users").doc(userId).collection("todos");
@@ -244,6 +247,15 @@ const pageTasks = document.getElementById("page-tasks");
 const pageSettings = document.getElementById("page-settings");
 const themeBtns = document.querySelectorAll(".theme-btn");
 const settingsLogoutBtn = document.getElementById("settings-logout-btn");
+const forgotPasswordBtn = document.getElementById("forgot-password-btn");
+const resetPasswordModal = document.getElementById("reset-password-modal");
+const resetEmailInput = document.getElementById("reset-email-input");
+const resetPasswordStatus = document.getElementById("reset-password-status");
+const resetSendBtn = document.getElementById("reset-send-btn");
+const resetCancelBtn = document.getElementById("reset-cancel-btn");
+const settingsPasswordDesc = document.getElementById("settings-password-desc");
+const settingsResetPasswordBtn = document.getElementById("settings-reset-password-btn");
+const settingsPasswordStatus = document.getElementById("settings-password-status");
 
 // Элементы десктопного сайдбара и меню профиля
 const desktopViewTitle = document.getElementById("desktop-view-title");
@@ -523,6 +535,14 @@ function updateUserUI(user) {
       popoverAuthBtn.classList.add("danger");
       popoverAuthLabel.textContent = "Выйти из аккаунта";
     }
+
+    if (settingsPasswordDesc) {
+      const hasPasswordProvider = (user.providerData || []).some(p => p.providerId === "password");
+      settingsPasswordDesc.textContent = hasPasswordProvider
+        ? "Отправить ссылку для смены пароля на вашу почту"
+        : "Вход через Google — ссылка позволит задать отдельный пароль для входа по почте";
+    }
+    resetSettingsPasswordUI();
   } else {
     if (sidebarAvatar) sidebarAvatar.textContent = "Г";
     if (sidebarUserEmail) sidebarUserEmail.textContent = "Гость";
@@ -575,6 +595,8 @@ function showAuth() {
   authTabs.forEach(t => t.classList.toggle("active", t.dataset.tab === "login"));
   authSubmit.textContent = "Войти";
   authError.textContent = "";
+  forgotPasswordBtn?.classList.remove("hidden", "highlight");
+  resetSettingsPasswordUI();
   authEmail.value = savedLoginEmail || "";
   authPassword.value = "";
 
@@ -612,6 +634,8 @@ authTabs.forEach(tab => {
     authTabs.forEach(t => t.classList.toggle("active", t.dataset.tab === activeTab));
     authSubmit.textContent = activeTab === "login" ? "Войти" : "Зарегистрироваться";
     authError.textContent = "";
+    forgotPasswordBtn?.classList.toggle("hidden", activeTab !== "login");
+    forgotPasswordBtn?.classList.remove("highlight");
   });
 });
 
@@ -654,6 +678,12 @@ authSubmit.addEventListener("click", async () => {
   } catch (error) {
     authError.style.color = "var(--accent2)";
     authError.textContent = translateAuthError(error);
+    if (
+      activeTab === "login" &&
+      (error?.code === "auth/invalid-credential" || error?.code === "auth/wrong-password")
+    ) {
+      forgotPasswordBtn?.classList.add("highlight");
+    }
   } finally {
     authSubmit.disabled = false;
     authSubmit.textContent = activeTab === "login" ? "Войти" : "Зарегистрироваться";
@@ -770,9 +800,151 @@ if (hasCloud) {
   enterGuestMode();
 }
 
-function translateAuthError(error) {
+
+// Сброс пароля (на экране входа и в настройках)
+let settingsResetCooldownTimer = null;
+
+function resetSettingsPasswordUI() {
+  if (settingsResetCooldownTimer) {
+    clearInterval(settingsResetCooldownTimer);
+    settingsResetCooldownTimer = null;
+  }
+  if (settingsResetPasswordBtn) {
+    settingsResetPasswordBtn.disabled = false;
+    settingsResetPasswordBtn.innerHTML = `
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+      </svg>
+      <span>Сбросить пароль</span>
+    `;
+  }
+  if (settingsPasswordStatus) {
+    settingsPasswordStatus.textContent = "";
+    settingsPasswordStatus.className = "settings-status-msg hidden";
+  }
+}
+
+function showResetModalStatus(message, type) {
+  if (!resetPasswordStatus) return;
+  resetPasswordStatus.textContent = message;
+  resetPasswordStatus.className = `reset-status-msg ${type}`;
+}
+
+function showSettingsPasswordStatus(message, type) {
+  if (!settingsPasswordStatus) return;
+  settingsPasswordStatus.textContent = message;
+  settingsPasswordStatus.className = `settings-status-msg ${type}`;
+}
+
+function openResetPasswordModal() {
+  if (!resetPasswordModal) return;
+  if (resetEmailInput) {
+    resetEmailInput.value = authEmail?.value.trim() || "";
+  }
+  if (resetPasswordStatus) {
+    resetPasswordStatus.textContent = "";
+    resetPasswordStatus.className = "reset-status-msg hidden";
+  }
+  if (resetSendBtn) {
+    resetSendBtn.disabled = false;
+    resetSendBtn.textContent = "Отправить ссылку";
+  }
+  resetPasswordModal.classList.remove("hidden");
+  setTimeout(() => resetEmailInput?.focus(), 50);
+}
+
+function closeResetPasswordModal() {
+  resetPasswordModal?.classList.add("hidden");
+}
+
+forgotPasswordBtn?.addEventListener("click", openResetPasswordModal);
+resetCancelBtn?.addEventListener("click", closeResetPasswordModal);
+
+resetPasswordModal?.addEventListener("click", (e) => {
+  if (e.target === resetPasswordModal) closeResetPasswordModal();
+});
+
+resetEmailInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    resetSendBtn?.click();
+  }
+});
+
+resetSendBtn?.addEventListener("click", async () => {
+  if (!hasCloud) {
+    showResetModalStatus("Облачная база не подключена. Проверьте соединение.", "error");
+    return;
+  }
+
+  const email = resetEmailInput?.value.trim() || "";
+  if (!email) {
+    showResetModalStatus("Введите email вашего аккаунта.", "error");
+    resetEmailInput?.focus();
+    return;
+  }
+
+  resetSendBtn.disabled = true;
+  resetSendBtn.textContent = "Отправляем…";
+
+  try {
+    await window.fbAuth.sendPasswordResetEmail(email);
+    showResetModalStatus(
+      `Письмо отправлено на ${email}. Проверьте «Входящие» и папку «Спам». Если вы всегда входили только через Google, можно использовать кнопку «Войти через Google».`,
+      "success"
+    );
+    resetSendBtn.textContent = "Отправить ещё раз";
+  } catch (error) {
+    showResetModalStatus(translateAuthError(error, true), "error");
+    resetSendBtn.textContent = "Отправить ссылку";
+  } finally {
+    resetSendBtn.disabled = false;
+  }
+});
+
+settingsResetPasswordBtn?.addEventListener("click", async () => {
+  if (!hasCloud || !currentUser?.email) {
+    showSettingsPasswordStatus("Не удалось определить email текущего аккаунта.", "error");
+    return;
+  }
+
+  const email = currentUser.email;
+  settingsResetPasswordBtn.disabled = true;
+  settingsResetPasswordBtn.querySelector("span").textContent = "Отправляем…";
+
+  try {
+    await window.fbAuth.sendPasswordResetEmail(email);
+    showSettingsPasswordStatus(
+      `Ссылка для сброса пароля отправлена на ${email}. Проверьте «Входящие» и папку «Спам».`,
+      "success"
+    );
+
+    let secondsLeft = 60;
+    settingsResetPasswordBtn.querySelector("span").textContent = `Повторить (${secondsLeft}с)`;
+    settingsResetCooldownTimer = setInterval(() => {
+      secondsLeft--;
+      if (secondsLeft <= 0) {
+        clearInterval(settingsResetCooldownTimer);
+        settingsResetCooldownTimer = null;
+        settingsResetPasswordBtn.disabled = false;
+        settingsResetPasswordBtn.querySelector("span").textContent = "Сбросить пароль";
+      } else {
+        settingsResetPasswordBtn.querySelector("span").textContent = `Повторить (${secondsLeft}с)`;
+      }
+    }, 1000);
+  } catch (error) {
+    showSettingsPasswordStatus(translateAuthError(error, true), "error");
+    settingsResetPasswordBtn.disabled = false;
+    settingsResetPasswordBtn.querySelector("span").textContent = "Сбросить пароль";
+  }
+});
+
+function translateAuthError(error, isReset = false) {
   const code = error?.code || "";
   if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return "";
+  if (isReset && code === "auth/user-not-found") {
+    return "Аккаунт с таким email не найден";
+  }
   if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
     return "Неверный email или пароль";
   }
@@ -780,6 +952,7 @@ function translateAuthError(error) {
   if (code === "auth/weak-password") return "Пароль должен быть не менее 6 символов";
   if (code === "auth/invalid-email") return "Введите корректный email";
   if (code === "auth/too-many-requests") return "Слишком много попыток. Попробуйте позже";
+  if (code === "auth/network-request-failed") return "Нет подключения к интернету";
   if (code === "auth/unauthorized-domain") return "Домен не разрешён в Firebase (Authorized domains)";
   return error?.message || "Ошибка авторизации";
 }
@@ -1130,7 +1303,19 @@ document.getElementById("clear-tag-filter-btn")?.addEventListener("click", () =>
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !authScreen.classList.contains("hidden")) authSubmit.click();
+  if (e.key === "Escape") {
+    closeResetPasswordModal();
+    closeProfilePopover();
+    return;
+  }
+  if (
+    e.key === "Enter" &&
+    !authScreen.classList.contains("hidden") &&
+    resetPasswordModal?.classList.contains("hidden") &&
+    guestWarningModal?.classList.contains("hidden")
+  ) {
+    authSubmit.click();
+  }
 });
 addBtn.addEventListener("click", addTodo);
 input.addEventListener("keydown", (e) => { if (e.key === "Enter") addTodo(); });
