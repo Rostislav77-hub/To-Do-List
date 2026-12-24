@@ -1,53 +1,152 @@
-const CACHE = 'todo-v20';
-const STATIC = [
-  '/To-Do-List/styles/base.css',
-  '/To-Do-List/styles/desktop.css',
-  '/To-Do-List/styles/mobile.css',
-  '/To-Do-List/script.js',
-  '/To-Do-List/firebase.js',
-  '/To-Do-List/manifest.json',
-  '/To-Do-List/icons/icon-192.png',
-  '/To-Do-List/icons/icon-512.png'
+const CACHE = 'todo-v21';
+const APP_SHELL = [
+  './',
+  './index.html',
+  './styles/base.css',
+  './styles/desktop.css',
+  './styles/mobile.css',
+  './script.js',
+  './firebase.js',
+  './manifest.json'
+];
+const STATIC_ASSETS = [
+  './icons/icon-192.png',
+  './icons/icon-512.png'
 ];
 
-self.addEventListener('install', e => {
+async function prefetchAppShell() {
+  const cache = await caches.open(CACHE);
+  await Promise.all(
+    APP_SHELL.map(async (path) => {
+      try {
+        const res = await fetch(path, { cache: 'no-cache', credentials: 'same-origin' });
+        if (res && res.ok) {
+          await cache.put(path, res.clone());
+        }
+      } catch (_) {
+        // Игнорируем ошибку отдельного файла при нестабильной сети
+      }
+    })
+  );
+}
+
+self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(STATIC))
+    caches.open(CACHE).then((cache) => cache.addAll([...APP_SHELL, ...STATIC_ASSETS]))
   );
 });
 
-self.addEventListener('activate', e => {
+self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
 });
 
-self.addEventListener('fetch', e => {
+self.addEventListener('message', (e) => {
+  if (!e.data) return;
+
+  if (e.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
+
+  if (e.data.type === 'PREFETCH_UPDATE') {
+    const task = prefetchAppShell().then(() => {
+      if (e.ports && e.ports[0]) {
+        e.ports[0].postMessage({ ok: true });
+      }
+    });
+    e.waitUntil(task);
+  }
+});
+
+async function networkFirstWithTimeout(request, isNavigate, timeoutMs = 4000) {
+  const cache = await caches.open(CACHE);
+
+  const networkPromise = fetch(request.url, {
+    cache: 'no-cache',
+    credentials: 'same-origin'
+  }).then((res) => {
+    if (res && res.ok) {
+      cache.put(request, res.clone());
+      if (isNavigate) {
+        cache.put('./index.html', res.clone());
+      }
+    }
+    return res;
+  });
+
+  const cached = (await cache.match(request)) || (isNavigate ? await cache.match('./index.html') : null);
+
+  if (!cached) {
+    return networkPromise;
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(cached);
+      }
+    }, timeoutMs);
+
+    networkPromise
+      .then((res) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(res);
+        }
+      })
+      .catch(() => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(cached);
+        }
+      });
+  });
+}
+
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+
   const url = new URL(e.request.url);
 
-  // Не кэшируем сторонние запросы (Firebase Auth / Firestore / CDN)
+  // Не кэшируем сторонние запросы (Firebase Auth / Firestore / шрифты)
   if (url.origin !== self.location.origin) {
     return;
   }
 
-  if (e.request.mode === 'navigate' || url.pathname.endsWith('.html')) {
+  // version.json всегда запрашиваем напрямую с сервера без кэша SW
+  if (url.pathname.endsWith('/version.json') || url.pathname === '/version.json') {
+    e.respondWith(fetch(e.request.url, { cache: 'no-store' }));
+    return;
+  }
+
+  // Иконки и картинки — Cache-First
+  if (/\.(png|jpg|jpeg|webp|ico|svg)$/i.test(url.pathname)) {
     e.respondWith(
-      fetch(e.request)
-        .then(res => {
-          const clone = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, clone));
+      caches.match(e.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(e.request).then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE).then((c) => c.put(e.request, clone));
+          }
           return res;
-        })
-        .catch(() => caches.match(e.request))
+        });
+      })
     );
     return;
   }
 
-  e.respondWith(
-    caches.match(e.request).then(r => r || fetch(e.request))
-  );
+  // HTML, CSS, JS, manifest — Network-First с быстрым фолбэком в кэш при офлайне
+  const isNavigate = e.request.mode === 'navigate' || url.pathname.endsWith('.html');
+  e.respondWith(networkFirstWithTimeout(e.request, isNavigate));
 });
