@@ -77,10 +77,12 @@ const DataStore = {
   },
 
   async fetchTodos(isGuest, userId) {
-    if (isGuest || !hasCloud || !userId) return this.getLocalTodos();
+    if (isGuest || !hasCloud || !userId) {
+      return this.getLocalTodos().map(window.TaskService.normalizeTodo);
+    }
     try {
       const snap = await userTodosRef(userId).orderBy("created_at", "desc").get();
-      return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      return snap.docs.map(doc => window.TaskService.normalizeTodo({ id: doc.id, ...doc.data() }));
     } catch (error) {
       console.error("Ошибка загрузки задач:", error);
       return [];
@@ -95,7 +97,12 @@ const DataStore = {
       created_at: new Date().toISOString(),
       done_at: null,
       tag_ids: cleanTagIds,
-      tag_id: cleanTagIds[0] || null
+      tag_id: cleanTagIds[0] || null,
+      notes: "",
+      pinned: false,
+      priority: null,
+      order: null,
+      due_date: null
     };
 
     if (isGuest || !hasCloud || !userId) {
@@ -431,6 +438,7 @@ document.querySelectorAll(".theme-toggle-btn").forEach(btn => {
 
 function showPage(page) {
   activePage = page;
+  document.body.classList.toggle("page-tasks-active", page === "tasks");
   pageTasks.classList.toggle("hidden", page !== "tasks");
   pageSettings.classList.toggle("hidden", page !== "settings");
   navBtns.forEach(b => b.classList.toggle("active", b.dataset.page === page));
@@ -572,7 +580,12 @@ async function syncGuestDataToCloud(userId) {
         created_at: t.created_at || new Date().toISOString(),
         done_at: t.done_at || null,
         tag_ids: mappedIds,
-        tag_id: mappedIds[0] || null
+        tag_id: mappedIds[0] || null,
+        notes: typeof t.notes === "string" ? t.notes : "",
+        pinned: !!t.pinned,
+        priority: t.priority ?? null,
+        order: typeof t.order === "number" ? t.order : null,
+        due_date: t.due_date || null
       });
     });
 
@@ -670,6 +683,7 @@ function showAuth() {
   filterState = window.FilterEngine.createState();
   window.TagUI.closePopover();
   window.TagUI.closeModal();
+  window.TaskUI.resetState();
   window.TagUI.renderComposerButton();
 
   activeTab = "login";
@@ -1051,7 +1065,8 @@ eyeBtn.addEventListener("click", () => {
 // 7. РАБОТА С ЗАДАЧАМИ И REALTIME-СИНХРОНИЗАЦИЯ
 // ==========================================
 function syncTagViews(stats = null) {
-  const s = stats || window.FilterEngine.getStats(todos, tags);
+  const excluded = window.TaskUI.getPendingDeleteIds();
+  const s = stats || window.FilterEngine.getStats(todos, tags, excluded);
   window.TagUI.renderFilters(s);
   window.TagUI.renderSettingsList(s);
   window.TagUI.renderComposerButton();
@@ -1078,7 +1093,7 @@ function subscribeRealtime(userId) {
     .orderBy("created_at", "desc")
     .onSnapshot(
       (snap) => {
-        todos = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        todos = snap.docs.map(doc => window.TaskService.normalizeTodo({ id: doc.id, ...doc.data() }));
         render();
       },
       (err) => console.error("Realtime todos error:", err)
@@ -1112,24 +1127,15 @@ async function insertTodo(rawText) {
 
   const created = await DataStore.createTodo(cleanText, combinedIds, isGuest, currentUser?.uid);
   if (created && isGuest) {
-    todos = DataStore.getLocalTodos();
+    todos = DataStore.getLocalTodos().map(window.TaskService.normalizeTodo);
     render();
   }
-}
-
-function formatDate(iso) {
-  const d = new Date(iso);
-  const time = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-  const date = d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
-  return `${time} · ${date}`;
 }
 
 function escapeHtml(s) {
   return window.TagService.escapeHtml(s);
 }
 
-const iconCreated = `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><circle cx="5.5" cy="5.5" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 3v2.5l1.5 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
-const iconDone = `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M1.5 6l3 3 5-5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const iconEmptyCheck = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
 const iconEmptyList = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><line x1="8" y1="9" x2="16" y2="9"></line><line x1="8" y1="13" x2="14" y2="13"></line></svg>`;
 
@@ -1144,8 +1150,9 @@ function updateDesktopHeader() {
 }
 
 function render() {
-  const stats = window.FilterEngine.getStats(todos, tags);
-  const visible = window.FilterEngine.getVisibleTodos(todos, filterState, stats.validIdSet);
+  const excluded = window.TaskUI.getPendingDeleteIds();
+  const stats = window.FilterEngine.getStats(todos, tags, excluded);
+  const visible = window.FilterEngine.getVisibleTodos(todos, filterState, stats.validIdSet, excluded);
 
   statTotal.textContent = stats.total;
   statDone.textContent = stats.done;
@@ -1192,11 +1199,12 @@ function render() {
       <span class="empty-sub">${sub}</span>
     `;
     list.appendChild(li);
+    window.TaskUI.syncScrollShadow();
     return;
   }
 
   const shown = visible.slice(0, visibleCount);
-  shown.forEach(t => list.appendChild(createItem(t, stats.validIdSet)));
+  shown.forEach(t => list.appendChild(window.TaskUI.createCard(t, stats.validIdSet)));
 
   const remaining = visible.length - shown.length;
   if (remaining > 0) {
@@ -1224,71 +1232,19 @@ function render() {
     });
     list.appendChild(loadMore);
   }
+
+  window.TaskUI.syncScrollShadow();
 }
 
-function createItem(todo, validIdSet) {
-  const li = document.createElement("li");
-  li.className = "todo-item" + (todo.done ? " done" : "");
-  li.dataset.id = todo.id;
-
-  const todoTagIds = window.TagService.getTodoTagIds(todo, validIdSet);
-  const todoTags = todoTagIds.map(id => tags.find(t => t.id === id)).filter(Boolean);
-
-  const pillsHtml = todoTags
-    .map(tag => window.TagService.renderPill(tag, { clickable: true, extraClass: "item-tag-pill" }))
-    .join("");
-
-  const addTagTriggerHtml = todoTags.length === 0
-    ? `<button class="add-tag-to-item" type="button">+ тег</button>`
-    : (todoTags.length < window.TagService.MAX_TAGS_PER_TODO
-        ? `<button class="add-tag-to-item compact-plus" title="Добавить или изменить теги" type="button">+</button>`
-        : "");
-
-  const doneDateHtml = todo.done_at ? `<span class="todo-date date-done">${iconDone} Выполнено: ${formatDate(todo.done_at)}</span>` : "";
-
-  li.innerHTML = `
-    <button class="check-btn" title="Отметить выполненным" type="button">
-      <svg width="11" height="9" viewBox="0 0 11 9" fill="none"><path d="M1 4l3.5 3.5L10 1" stroke="#0f0e17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-    <div class="todo-body">
-      <span class="todo-text">${escapeHtml(todo.text)}</span>
-      <div class="todo-bottom-row">
-        <div class="todo-tags-row">
-          ${pillsHtml}
-          ${addTagTriggerHtml}
-        </div>
-        <div class="todo-dates">
-          <span class="todo-date">${iconCreated} Создано: ${formatDate(todo.created_at)}</span>
-          ${doneDateHtml}
-        </div>
-      </div>
-    </div>
-    <button class="del-btn" title="Удалить" type="button">
-      <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M2 2l11 11M13 2L2 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-    </button>
-  `;
-
-  li.querySelector(".check-btn").addEventListener("click", () => toggleDone(todo));
-  li.querySelector(".del-btn").addEventListener("click", () => deleteItem(li, todo.id));
-
-  li.querySelectorAll(".item-tag-pill, .add-tag-to-item").forEach((trigger) => {
-    trigger.addEventListener("click", (e) => {
-      e.stopPropagation();
-      window.TagUI.openPopover({ mode: "todo", todoId: todo.id, anchorEl: trigger });
-    });
-  });
-
-  return li;
+async function updateTodoFields(todoId, fields) {
+  todos = todos.map(t => t.id === todoId ? { ...t, ...fields } : t);
+  render();
+  await DataStore.updateTodo(todoId, fields, isGuest, todos, currentUser?.uid);
 }
 
 async function updateTodoTags(todoId, nextTagIds) {
   const cleanIds = nextTagIds.slice(0, window.TagService.MAX_TAGS_PER_TODO);
-  const fields = { tag_ids: cleanIds, tag_id: cleanIds[0] || null };
-  todos = todos.map(t => t.id === todoId ? { ...t, ...fields } : t);
-  if (isGuest) {
-    render();
-  }
-  await DataStore.updateTodo(todoId, fields, isGuest, todos, currentUser?.uid);
+  await updateTodoFields(todoId, { tag_ids: cleanIds, tag_id: cleanIds[0] || null });
 }
 
 async function addTodo() {
@@ -1311,30 +1267,24 @@ async function addTodo() {
 async function toggleDone(todo) {
   const nowDone = !todo.done;
   const doneAt = nowDone ? new Date().toISOString() : null;
-  todos = todos.map(t => t.id === todo.id ? { ...t, done: nowDone, done_at: doneAt } : t);
-  if (isGuest) {
-    render();
-  }
-  await DataStore.updateTodo(todo.id, { done: nowDone, done_at: doneAt }, isGuest, todos, currentUser?.uid);
+  await updateTodoFields(todo.id, { done: nowDone, done_at: doneAt });
 }
 
-async function deleteItem(li, id) {
-  li.classList.add("removing");
-  li.addEventListener("animationend", async () => {
-    todos = todos.filter(t => t.id !== id);
-    if (isGuest) {
-      render();
-    }
-    await DataStore.removeTodo(id, isGuest, todos, currentUser?.uid);
-  }, { once: true });
+async function togglePin(todo) {
+  await updateTodoFields(todo.id, { pinned: !todo.pinned });
+}
+
+async function commitDeleteTodo(id) {
+  todos = todos.filter(t => t.id !== id);
+  render();
+  await DataStore.removeTodo(id, isGuest, todos, currentUser?.uid);
 }
 
 async function clearDone() {
+  window.TaskUI.flushPendingDelete();
   const doneIds = todos.filter(t => t.done).map(t => t.id);
   todos = todos.filter(t => !t.done);
-  if (isGuest) {
-    render();
-  }
+  render();
   await DataStore.clearCompletedTodos(doneIds, isGuest, todos, currentUser?.uid);
 }
 
@@ -1367,6 +1317,7 @@ document.getElementById("clear-tag-filter-btn")?.addEventListener("click", () =>
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    if (window.TaskUI.cancelActiveEdit()) return;
     closeResetPasswordModal();
     closeProfilePopover();
     window.TagUI.closePopover();
@@ -1387,6 +1338,16 @@ document.addEventListener("keydown", (e) => {
 addBtn.addEventListener("click", addTodo);
 input.addEventListener("keydown", (e) => { if (e.key === "Enter") addTodo(); });
 clearBtn.addEventListener("click", clearDone);
+
+// Подключение модуля задач (TaskUI)
+window.TaskUI.init({
+  getTags: () => tags,
+  onRequestRender: () => render(),
+  onToggleDone: (todo) => toggleDone(todo),
+  onTogglePin: (todo) => togglePin(todo),
+  onUpdateTodo: (todoId, fields) => updateTodoFields(todoId, fields),
+  onCommitDelete: (id) => commitDeleteTodo(id)
+});
 
 // ==========================================
 // 8. ПОДКЛЮЧЕНИЕ МОДУЛЯ ТЕГОВ (TagUI)
@@ -1500,8 +1461,21 @@ animatePlaceholder();
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.4.0",
+  FALLBACK_VERSION: "1.5.0",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.5.0",
+      date: "24.12.2026",
+      title: "Удобные карточки задач, заметки, Pin и Undo",
+      items: [
+        "Редактирование текста задач на месте (двойной клик на ПК или кнопка правки).",
+        "Заметки внутри задач с переносами строк и автоматическими кликабельными ссылками.",
+        "Закрепление важных задач (Pin) в верхней части списка.",
+        "Отмена удаления (Undo) с 5-секундной плашкой внизу экрана.",
+        "Компактные даты с полной подсказкой при наведении и фиксация шапки/ввода на ПК.",
+        "Логика карточек вынесена в отдельный модуль js/tasks.js."
+      ]
+    },
     {
       version: "1.4.0",
       date: "24.12.2026",
