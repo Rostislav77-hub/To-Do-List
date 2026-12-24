@@ -321,6 +321,7 @@ let tags = [];
 let activePage = "tasks";
 let filterState = window.FilterEngine.createState();
 let composerTagIds = [];
+let composerTagsDirty = false;
 
 let activeTab = "login";
 let currentUser = null;
@@ -680,6 +681,7 @@ function showAuth() {
   todos = [];
   tags = [];
   composerTagIds = [];
+  composerTagsDirty = false;
   filterState = window.FilterEngine.createState();
   window.TagUI.closePopover();
   window.TagUI.closeModal();
@@ -1112,6 +1114,222 @@ async function loadTodos() {
   render();
 }
 
+function syncComposerInheritedTags(force = false) {
+  if (!force && composerTagsDirty) return;
+  if (filterState.tagIds.length > 0 && !filterState.untaggedOnly) {
+    composerTagIds = filterState.tagIds.slice(0, window.TagService.MAX_TAGS_PER_TODO);
+  } else {
+    composerTagIds = [];
+  }
+  composerTagsDirty = false;
+  window.TagUI.renderComposerButton();
+}
+
+const composerEl = document.getElementById("task-composer");
+const composerCancelBtn = document.getElementById("composer-cancel-btn");
+const composerIdleHintBtn = document.getElementById("composer-idle-hint");
+
+// Умный плейсхолдер: живые фразы в покое, плавный переход к «Добавить задачу…» при открытии
+const ComposerPlaceholder = (() => {
+  const HINTS = [
+    "Заварить кофе...",
+    "Выключить плиту перед уходом...",
+    "Прочитать 5 страниц...",
+    "Позвонить маме...",
+    "Выпить стакан воды...",
+    "Сделать зарядку...",
+    "Проверить почту...",
+    "Купить продукты..."
+  ];
+  const PROMPT_TEXT = "Добавить задачу…";
+
+  let el = null;
+  let hintIdx = 0;
+  let charIdx = 0;
+  let phase = "typing"; // "typing" | "pause" | "erasing"
+  let mode = "idle";    // "idle" | "active"
+  let loopTimer = null;
+  let transitionTimer = null;
+
+  function clearTimers() {
+    if (loopTimer) {
+      clearTimeout(loopTimer);
+      loopTimer = null;
+    }
+    if (transitionTimer) {
+      clearTimeout(transitionTimer);
+      transitionTimer = null;
+    }
+  }
+
+  function stepTypewriter() {
+    if (!el || mode !== "idle") return;
+    if (input && input.value.length > 0) {
+      el.classList.add("is-hidden");
+      return;
+    }
+
+    el.classList.remove("is-hidden", "is-prompt", "is-fading");
+    const phrase = HINTS[hintIdx];
+
+    if (phase === "typing") {
+      charIdx++;
+      el.textContent = phrase.slice(0, charIdx);
+      if (charIdx >= phrase.length) {
+        phase = "pause";
+        loopTimer = setTimeout(stepTypewriter, 1900);
+      } else {
+        loopTimer = setTimeout(stepTypewriter, 68);
+      }
+      return;
+    }
+
+    if (phase === "pause") {
+      phase = "erasing";
+      loopTimer = setTimeout(stepTypewriter, 45);
+      return;
+    }
+
+    if (phase === "erasing") {
+      charIdx--;
+      el.textContent = phrase.slice(0, Math.max(0, charIdx));
+      if (charIdx <= 0) {
+        hintIdx = (hintIdx + 1) % HINTS.length;
+        phase = "typing";
+        loopTimer = setTimeout(stepTypewriter, 420);
+      } else {
+        loopTimer = setTimeout(stepTypewriter, 42);
+      }
+    }
+  }
+
+  function onOpen() {
+    if (!el) return;
+    clearTimers();
+    mode = "active";
+
+    if (input && input.value.length > 0) {
+      el.classList.add("is-hidden");
+      el.classList.remove("is-fading");
+      return;
+    }
+
+    // Плавно уводим текущую подсказку и проявляем полупрозрачное «Добавить задачу…»
+    el.classList.remove("is-hidden");
+    el.classList.add("is-fading");
+
+    transitionTimer = setTimeout(() => {
+      if (mode !== "active") return;
+      if (input && input.value.length > 0) {
+        el.classList.add("is-hidden");
+        el.classList.remove("is-fading");
+        return;
+      }
+      el.textContent = PROMPT_TEXT;
+      el.classList.add("is-prompt");
+      el.classList.remove("is-fading");
+    }, 165);
+  }
+
+  function onInput() {
+    if (!el) return;
+    const hasChars = Boolean(input && input.value.length > 0);
+    if (hasChars) {
+      clearTimers();
+      el.classList.add("is-hidden");
+      el.classList.remove("is-fading");
+    } else if (mode === "active") {
+      el.textContent = PROMPT_TEXT;
+      el.classList.add("is-prompt");
+      el.classList.remove("is-hidden", "is-fading");
+    }
+  }
+
+  function onIdle(delayMs = 360) {
+    if (!el) return;
+    clearTimers();
+    mode = "idle";
+
+    if (input && input.value.length > 0) {
+      el.classList.add("is-hidden");
+      return;
+    }
+
+    el.classList.add("is-fading");
+    transitionTimer = setTimeout(() => {
+      if (mode !== "idle") return;
+      if (input && input.value.length > 0) {
+        el.classList.add("is-hidden");
+        return;
+      }
+      el.textContent = "";
+      el.classList.remove("is-prompt", "is-fading", "is-hidden");
+      charIdx = 0;
+      phase = "typing";
+      hintIdx = (hintIdx + 1) % HINTS.length;
+      loopTimer = setTimeout(stepTypewriter, Math.max(80, delayMs - 160));
+    }, 160);
+  }
+
+  function init() {
+    el = document.getElementById("composer-placeholder");
+    if (!el) return;
+    el.textContent = "";
+    mode = "idle";
+    charIdx = 0;
+    phase = "typing";
+    loopTimer = setTimeout(stepTypewriter, 350);
+  }
+
+  return { init, onOpen, onInput, onIdle };
+})();
+
+function autoResizeComposerInput() {
+  if (!input) return;
+  input.style.height = "auto";
+  const maxH = 112;
+  input.style.height = Math.min(maxH, Math.max(24, input.scrollHeight)) + "px";
+  input.style.overflowY = input.scrollHeight > maxH ? "auto" : "hidden";
+}
+
+function expandComposer(focusInput = true) {
+  if (!composerEl) return;
+  const wasExpanded = composerEl.classList.contains("is-expanded");
+  if (!wasExpanded) {
+    composerEl.classList.add("is-expanded");
+    autoResizeComposerInput();
+    ComposerPlaceholder.onOpen();
+  }
+  if (focusInput && document.activeElement !== input) {
+    input?.focus();
+  }
+}
+
+function collapseComposer(clearText = false, idleDelayMs = 360) {
+  if (!composerEl) return;
+  window.TagUI.closeHashtagSuggest();
+  if (clearText && input) {
+    input.value = "";
+    syncComposerInheritedTags(true);
+    updateComposerSubmitState();
+  }
+  composerEl.classList.remove("is-expanded");
+  if (input) {
+    input.style.height = "";
+    input.style.overflowY = "hidden";
+    if (document.activeElement === input) input.blur();
+  }
+  ComposerPlaceholder.onIdle(idleDelayMs);
+}
+
+function updateComposerSubmitState() {
+  if (!addBtn || !input) return;
+  const hasValue = input.value.trim().length > 0;
+  addBtn.classList.toggle("has-value", hasValue);
+  autoResizeComposerInput();
+  ComposerPlaceholder.onInput();
+}
+
 async function insertTodo(rawText) {
   const { cleanText, matchedTagIds } = window.TagService.extractHashtags(rawText, tags);
 
@@ -1122,13 +1340,16 @@ async function insertTodo(rawText) {
     }
   }
 
-  composerTagIds = [];
-  window.TagUI.renderComposerButton();
+  // После отправки сбрасываем ручные теги и возвращаем автонаследование активного фильтра
+  syncComposerInheritedTags(true);
 
   const created = await DataStore.createTodo(cleanText, combinedIds, isGuest, currentUser?.uid);
-  if (created && isGuest) {
-    todos = DataStore.getLocalTodos().map(window.TaskService.normalizeTodo);
-    render();
+  if (created?.id) {
+    window.TaskUI.markJustCreated(created.id);
+    if (isGuest) {
+      todos = DataStore.getLocalTodos().map(window.TaskService.normalizeTodo);
+      render();
+    }
   }
 }
 
@@ -1168,9 +1389,9 @@ function render() {
   clearBtn.disabled = stats.done === 0;
   footerMsg.textContent = stats.total ? `${stats.done} из ${stats.total} выполнено` : "";
 
-  list.innerHTML = "";
-
   if (visible.length === 0) {
+    list.classList.add("is-empty");
+    list.innerHTML = "";
     const li = document.createElement("li");
     li.className = "empty";
     let icon = iconEmptyList;
@@ -1204,14 +1425,14 @@ function render() {
   }
 
   const shown = visible.slice(0, visibleCount);
-  shown.forEach(t => list.appendChild(window.TaskUI.createCard(t, stats.validIdSet)));
-
   const remaining = visible.length - shown.length;
+  let loadMoreNode = null;
+
   if (remaining > 0) {
-    const loadMore = document.createElement("li");
-    loadMore.className = "load-more-item";
+    loadMoreNode = document.createElement("li");
+    loadMoreNode.className = "load-more-item";
     const next = Math.min(remaining, 5);
-    loadMore.innerHTML = `
+    loadMoreNode.innerHTML = `
       <div class="load-more-row">
         <button class="load-more-btn" type="button">
           Показать ещё ${next}
@@ -1222,16 +1443,17 @@ function render() {
         <button class="show-all-btn" type="button">Показать все (${remaining})</button>
       </div>
     `;
-    loadMore.querySelector(".load-more-btn").addEventListener("click", () => {
+    loadMoreNode.querySelector(".load-more-btn").addEventListener("click", () => {
       visibleCount += 5;
       render();
     });
-    loadMore.querySelector(".show-all-btn").addEventListener("click", () => {
+    loadMoreNode.querySelector(".show-all-btn").addEventListener("click", () => {
       visibleCount = visible.length;
       render();
     });
-    list.appendChild(loadMore);
   }
+
+  window.TaskUI.syncList(list, shown, stats.validIdSet, loadMoreNode);
 
   window.TaskUI.syncScrollShadow();
 }
@@ -1248,20 +1470,22 @@ async function updateTodoTags(todoId, nextTagIds) {
 }
 
 async function addTodo() {
-  const text = input.value.trim();
+  const text = input.value.replace(/\r?\n+/g, " ").replace(/\s{2,}/g, " ").trim();
   if (!text) {
-    input.classList.add("error");
-    input.focus();
-    setTimeout(() => input.classList.remove("error"), 600);
+    expandComposer(true);
+    composerEl?.classList.add("error");
+    setTimeout(() => composerEl?.classList.remove("error"), 520);
     return;
   }
   input.value = "";
+  window.TagUI.closeHashtagSuggest();
+  updateComposerSubmitState();
   if (filterState.status === "done") {
     filterState.status = "active";
     updateFilterUI();
   }
   await insertTodo(text);
-  input.focus();
+  collapseComposer(false, 320);
 }
 
 async function toggleDone(todo) {
@@ -1311,6 +1535,7 @@ filterBtns.forEach(btn => {
 
 document.getElementById("clear-tag-filter-btn")?.addEventListener("click", () => {
   window.FilterEngine.clearTagFilters(filterState);
+  syncComposerInheritedTags(true);
   visibleCount = 10;
   render();
 });
@@ -1321,6 +1546,10 @@ document.addEventListener("keydown", (e) => {
     closeResetPasswordModal();
     closeProfilePopover();
     window.TagUI.closePopover();
+    window.TagUI.closeHashtagSuggest();
+    if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
+      collapseComposer(false);
+    }
     window.TagUI.closeModal();
     document.getElementById("changelog-modal")?.classList.add("hidden");
     pwaManageModal?.classList.add("hidden");
@@ -1335,13 +1564,69 @@ document.addEventListener("keydown", (e) => {
     authSubmit.click();
   }
 });
-addBtn.addEventListener("click", addTodo);
-input.addEventListener("keydown", (e) => { if (e.key === "Enter") addTodo(); });
+composerIdleHintBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  expandComposer(true);
+  if (!input) return;
+  const current = input.value;
+  if (!current.endsWith("#")) {
+    input.value = current ? `${current.trimEnd()} #` : "#";
+  }
+  const end = input.value.length;
+  input.setSelectionRange(end, end);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+composerEl?.addEventListener("click", (e) => {
+  if (e.target.closest("#composer-cancel-btn") || e.target.closest("#composer-idle-hint")) return;
+  expandComposer(!e.target.closest("button"));
+});
+
+input.addEventListener("focus", () => expandComposer(false));
+input.addEventListener("input", () => {
+  expandComposer(false);
+  updateComposerSubmitState();
+});
+
+input.addEventListener("keydown", (e) => {
+  if (window.TagUI.handleComposerKeydown(e)) return;
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    addTodo();
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    collapseComposer(false);
+  }
+});
+
+composerCancelBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  collapseComposer(true);
+});
+
+document.addEventListener("pointerdown", (e) => {
+  if (!composerEl?.classList.contains("is-expanded")) return;
+  if (composerEl.contains(e.target)) return;
+  if (document.getElementById("tag-popover")?.contains(e.target)) return;
+  if (document.getElementById("tag-modal")?.contains(e.target)) return;
+  if (!input.value.trim()) {
+    collapseComposer(false);
+  }
+});
+
+addBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  addTodo();
+});
 clearBtn.addEventListener("click", clearDone);
+ComposerPlaceholder.init();
+updateComposerSubmitState();
 
 // Подключение модуля задач (TaskUI)
 window.TaskUI.init({
   getTags: () => tags,
+  getTodos: () => todos,
   onRequestRender: () => render(),
   onToggleDone: (todo) => toggleDone(todo),
   onTogglePin: (todo) => togglePin(todo),
@@ -1358,13 +1643,15 @@ window.TagUI.init({
   getFilterState: () => filterState,
   getActivePage: () => activePage,
   getComposerTagIds: () => composerTagIds,
-  setComposerTagIds: (ids) => {
+  setComposerTagIds: (ids, userEdited = false) => {
     composerTagIds = ids.slice(0, window.TagService.MAX_TAGS_PER_TODO);
+    if (userEdited) composerTagsDirty = true;
     window.TagUI.renderComposerButton();
   },
 
   onToggleTagFilter: (tagId, additive) => {
     window.FilterEngine.toggleTag(filterState, tagId, additive);
+    syncComposerInheritedTags(true);
     visibleCount = 10;
     if (activePage !== "tasks") showPage("tasks");
     render();
@@ -1372,12 +1659,14 @@ window.TagUI.init({
 
   onRemoveTagFilter: (tagId) => {
     window.FilterEngine.removeTagFilter(filterState, tagId);
+    syncComposerInheritedTags(true);
     visibleCount = 10;
     render();
   },
 
   onToggleUntaggedFilter: () => {
     window.FilterEngine.toggleUntagged(filterState);
+    syncComposerInheritedTags(true);
     visibleCount = 10;
     if (activePage !== "tasks") showPage("tasks");
     render();
@@ -1414,55 +1703,25 @@ window.TagUI.init({
 });
 
 // ==========================================
-// 9. АНИМАЦИЯ ПЛЕЙСХОЛДЕРА И SERVICE WORKER
-// ==========================================
-const hints = [
-  "Заварить кофе...",
-  "Выключить плиту перед уходом...",
-  "Прочитать 5 страниц...",
-  "Позвонить маме...",
-  "Выпить стакан воды...",
-  "Сделать зарядку...",
-  "Проверить почту...",
-  "Купить продукты...",
-];
-
-let hintIndex = 0;
-function animatePlaceholder() {
-  const el = document.getElementById("todo-input");
-  if (!el) return;
-  const text = hints[hintIndex];
-  hintIndex = (hintIndex + 1) % hints.length;
-
-  let i = 0;
-  el.placeholder = "";
-
-  const typeInterval = setInterval(() => {
-    el.placeholder = text.slice(0, i + 1);
-    i++;
-    if (i >= text.length) {
-      clearInterval(typeInterval);
-      setTimeout(() => {
-        const eraseInterval = setInterval(() => {
-          el.placeholder = text.slice(0, i - 1);
-          i--;
-          if (i <= 0) {
-            clearInterval(eraseInterval);
-            setTimeout(animatePlaceholder, 500);
-          }
-        }, 60);
-      }, 2000);
-    }
-  }, 80);
-}
-animatePlaceholder();
-
 // ==========================================
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.5.0",
+  FALLBACK_VERSION: "1.6.0",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.6.0",
+      date: "25.12.2026",
+      title: "Новый композер задач, #-подсказки и плавный список",
+      items: [
+        "Раскрывающийся композер в стиле Todoist с растущим полем ввода, кнопкой «+ Тег», интерактивной плашкой #тег и подсветкой кнопки «Добавить».",
+        "Умные анимированные подсказки в покое с плавным переходом к «Добавить задачу…» при открытии поля.",
+        "Автонаследование активного тега фильтра и живые #-подсказки при вводе.",
+        "Убрано мерцание списка при смене тегов: точечное обновление карточек и анимация только для новых задач.",
+        "Редактор заметки закрывается и автосохраняется по клику вне поля.",
+        "Лёгкие отдельные карточки с текстом на всю ширину и всплывающей панелью действий при наведении."
+      ]
+    },
     {
       version: "1.5.0",
       date: "24.12.2026",

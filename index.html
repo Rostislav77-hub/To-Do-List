@@ -303,24 +303,45 @@
               </div>
             </header>
 
-            <div class="input-row">
-              <div class="input-wrap">
-                <input type="text" id="todo-input" placeholder="Добавить новую задачу…" maxlength="200"/>
+            <div class="task-composer" id="task-composer">
+              <div class="composer-main">
+                <span class="composer-plus-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="M8 2.5v11M2.5 8h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </span>
+                <div class="composer-input-wrap">
+                  <span class="composer-placeholder" id="composer-placeholder" aria-hidden="true"></span>
+                  <textarea
+                    id="todo-input"
+                    class="composer-input"
+                    rows="1"
+                    aria-label="Добавить задачу"
+                    maxlength="240"
+                    autocomplete="off"
+                  ></textarea>
+                </div>
+                <button class="composer-idle-hint" id="composer-idle-hint" type="button" title="Быстрый ввод с тегом (#)">#тег</button>
               </div>
-              <button class="tag-pick-btn" id="tag-pick-btn" title="Выбрать теги (или напишите #тег в тексте)" type="button">
-                <svg class="tag-pick-icon" width="15" height="15" viewBox="0 0 16 16" fill="none">
-                  <path d="M9 2H3a1 1 0 00-1 1v6l6 6 6-6-5-7z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                  <circle cx="5.5" cy="6.5" r="1" fill="currentColor"/>
-                </svg>
-                <span class="tag-pick-dots" id="tag-pick-dots"></span>
-                <span id="tag-pick-label">Теги</span>
-              </button>
-              <button class="add-btn" id="add-btn" type="button" title="Добавить задачу">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                  <path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-                </svg>
-                <span class="add-btn-text">Добавить</span>
-              </button>
+
+              <div class="composer-footer" id="composer-footer">
+                <div class="composer-footer-left">
+                  <div class="composer-tags-chips" id="composer-tags-chips"></div>
+                  <button class="composer-tag-btn" id="tag-pick-btn" title="Добавить тег к задаче" type="button">
+                    <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
+                      <path d="M9 2H3a1 1 0 00-1 1v6l6 6 6-6-5-7z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <circle cx="5.5" cy="6.5" r="1" fill="currentColor"/>
+                    </svg>
+                    <span>+ Тег</span>
+                  </button>
+                </div>
+                <div class="composer-footer-right">
+                  <button class="composer-cancel-btn" id="composer-cancel-btn" type="button">Отмена</button>
+                  <button class="composer-submit-btn" id="add-btn" type="button" title="Добавить задачу (Enter)">Добавить</button>
+                </div>
+              </div>
+
+              <div class="hashtag-suggest hidden" id="hashtag-suggest" role="listbox" aria-label="Подсказки тегов"></div>
             </div>
 
             </div>
@@ -519,7 +540,7 @@
                       <div class="settings-row-info">
                         <div class="version-title-line">
                           <span class="settings-row-title">Версия приложения</span>
-                          <span class="version-pill" id="app-version-badge">v1.5.0</span>
+                          <span class="version-pill" id="app-version-badge">v1.6.0</span>
                           <button class="changelog-link-btn" id="open-changelog-btn" type="button">Что нового</button>
                         </div>
                         <span class="settings-row-desc" id="update-status-desc">Проверка обновлений выполняется автоматически</span>
@@ -754,7 +775,7 @@
           <p class="eyebrow" style="margin-bottom:4px">История версий</p>
           <h2 class="modal-title" style="text-align:left">Что нового</h2>
         </div>
-        <span class="version-pill" id="changelog-current-pill">v1.5.0</span>
+        <span class="version-pill" id="changelog-current-pill">v1.6.0</span>
       </div>
       <div class="changelog-list" id="changelog-list"></div>
       <button class="modal-close-btn" id="changelog-close-btn" type="button">Закрыть</button>
