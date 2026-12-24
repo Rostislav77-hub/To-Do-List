@@ -1,6 +1,6 @@
 // ==========================================
 // МОДУЛЬ ФИЛЬТРАЦИИ И СТАТИСТИКИ (FilterEngine)
-// Единая точка для статусов, тегов, «Без тега» и будущего поиска/сортировки
+// Единая точка для статусов, тегов, «Без тега», закрепления и будущего поиска
 // ==========================================
 window.FilterEngine = (() => {
   function createState() {
@@ -8,7 +8,7 @@ window.FilterEngine = (() => {
       status: "active",   // "active" | "all" | "done"
       tagIds: [],         // выбранные теги (AND-фильтр)
       untaggedOnly: false,
-      search: "",         // задел под будущий поиск по тексту
+      search: "",         // задел под будущий поиск по тексту и заметкам
       sortBy: "created_desc"
     };
   }
@@ -56,10 +56,11 @@ window.FilterEngine = (() => {
     state.tagIds = state.tagIds.filter((id) => validIdSet.has(id));
   }
 
-  function getVisibleTodos(todos, state, validIdSet) {
+  function getVisibleTodos(todos, state, validIdSet, excludedIds = null) {
     const query = (state.search || "").trim().toLowerCase();
 
     const filtered = todos.filter((todo) => {
+      if (excludedIds && excludedIds.has(todo.id)) return false;
       if (state.status === "active" && todo.done) return false;
       if (state.status === "done" && !todo.done) return false;
 
@@ -73,30 +74,40 @@ window.FilterEngine = (() => {
         }
       }
 
-      if (query && !String(todo.text || "").toLowerCase().includes(query)) {
-        return false;
+      if (query) {
+        const hay = `${todo.text || ""} ${todo.notes || ""}`.toLowerCase();
+        if (!hay.includes(query)) return false;
       }
 
       return true;
     });
 
-    if (state.sortBy === "created_asc") {
-      return filtered.slice().sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
-    }
+    // Закреплённые задачи всегда наверху, внутри групп сохраняется сортировка
+    return filtered.slice().sort((a, b) => {
+      const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+      if (pinDiff !== 0) return pinDiff;
 
-    return filtered;
+      const aTime = String(a.created_at || "");
+      const bTime = String(b.created_at || "");
+      return state.sortBy === "created_asc"
+        ? aTime.localeCompare(bTime)
+        : bTime.localeCompare(aTime);
+    });
   }
 
-  function getStats(todos, tags) {
+  function getStats(todos, tags, excludedIds = null) {
     const validIdSet = new Set(tags.map((t) => t.id));
     const tagCounts = new Map();
     tags.forEach((t) => tagCounts.set(t.id, { active: 0, total: 0 }));
 
+    let total = 0;
     let done = 0;
     let untaggedActive = 0;
     let untaggedTotal = 0;
 
     for (const todo of todos) {
+      if (excludedIds && excludedIds.has(todo.id)) continue;
+      total++;
       if (todo.done) done++;
       const ids = window.TagService.getTodoTagIds(todo, validIdSet);
       if (ids.length === 0) {
@@ -113,7 +124,6 @@ window.FilterEngine = (() => {
       }
     }
 
-    const total = todos.length;
     return {
       total,
       done,
