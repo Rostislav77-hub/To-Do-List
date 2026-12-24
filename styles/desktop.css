@@ -210,7 +210,7 @@ body.device-desktop .sidebar-tag-dot {
   flex-shrink: 0;
 }
 
-/* Футер сайдбара и всплывающее меню профиля */
+/* Футер сайдбара в стиле Discord (профиль слева + иконки справа) */
 body.device-desktop .sidebar-footer {
   position: relative;
   margin-top: auto;
@@ -218,24 +218,115 @@ body.device-desktop .sidebar-footer {
   border-top: 1px solid var(--border);
 }
 
-body.device-desktop .sidebar-user-card {
-  width: 100%;
+body.device-desktop .sidebar-dock {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 12px;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+body.device-desktop .sidebar-user-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 6px;
+  border-radius: 10px;
   background: none;
   border: 1px solid transparent;
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.2s, background 0.2s;
+  transition: background 0.18s ease, border-color 0.18s ease;
 }
 
 body.device-desktop .sidebar-user-card:hover,
 body.device-desktop .sidebar-user-card.open {
-  background: var(--surface);
-  border-color: var(--border);
+  background: var(--bg);
+}
+
+body.device-desktop .sidebar-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+body.device-desktop .dock-icon-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+body.device-desktop .dock-icon-btn:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+body.device-desktop .dock-icon-btn:active {
+  transform: scale(0.92);
+}
+
+body.device-desktop .dock-settings-btn:hover svg {
+  transform: rotate(28deg);
+}
+
+body.device-desktop .dock-settings-btn svg {
+  transition: transform 0.25s ease;
+}
+
+body.device-desktop .dock-settings-btn.active {
+  background: rgba(232, 168, 56, 0.15);
+  border-color: rgba(232, 168, 56, 0.32);
+  color: var(--accent);
+}
+
+body.device-desktop .dock-update-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+body.device-desktop .popover-account-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px 4px;
+}
+
+body.device-desktop .popover-account-email {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.device-desktop .popover-account-sub {
+  font-size: 0.7rem;
+  color: var(--green);
+}
+
+body.device-desktop .popover-account-sub.is-guest {
+  color: var(--muted);
 }
 
 body.device-desktop .sidebar-avatar-wrap {
@@ -458,9 +549,33 @@ body.device-desktop.sidebar-collapsed .sidebar-footer {
   justify-content: center;
 }
 
+body.device-desktop.sidebar-collapsed .sidebar-dock {
+  flex-direction: column-reverse;
+  padding: 6px 4px;
+  gap: 6px;
+  width: 48px;
+  background: none;
+  border-color: transparent;
+}
+
+body.device-desktop.sidebar-collapsed .sidebar-dock-actions {
+  flex-direction: column;
+  gap: 4px;
+}
+
+body.device-desktop.sidebar-collapsed .dock-theme-btn {
+  display: none;
+}
+
+body.device-desktop.sidebar-collapsed .dock-settings-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+}
+
 body.device-desktop.sidebar-collapsed .sidebar-user-card {
-  width: 46px;
-  height: 46px;
+  width: 42px;
+  height: 42px;
   padding: 0;
   justify-content: center;
 }
