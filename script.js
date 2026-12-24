@@ -271,7 +271,11 @@ const sidebarUserEmail = document.getElementById("sidebar-user-email");
 const sidebarUserStatus = document.getElementById("sidebar-user-status");
 const sidebarUserCard = document.getElementById("sidebar-user-card");
 const profilePopover = document.getElementById("profile-popover");
-const popoverSettingsBtn = document.getElementById("popover-settings-btn");
+const dockSettingsBtn = document.getElementById("dock-settings-btn");
+const dockUpdateDot = document.getElementById("dock-update-dot");
+const popoverAccountEmail = document.getElementById("popover-account-email");
+const popoverAccountSub = document.getElementById("popover-account-sub");
+const popoverChangelogBtn = document.getElementById("popover-changelog-btn");
 const popoverThemeLabel = document.getElementById("popover-theme-label");
 const popoverAuthBtn = document.getElementById("popover-auth-btn");
 const popoverAuthLabel = document.getElementById("popover-auth-label");
@@ -348,9 +352,14 @@ document.addEventListener("click", (e) => {
   }
 });
 
-popoverSettingsBtn?.addEventListener("click", () => {
+dockSettingsBtn?.addEventListener("click", () => {
   closeProfilePopover();
-  showPage("settings");
+  showPage(activePage === "settings" ? "tasks" : "settings");
+});
+
+popoverChangelogBtn?.addEventListener("click", () => {
+  closeProfilePopover();
+  UpdateManager.openChangelogModal();
 });
 
 function applyTheme(theme) {
@@ -399,7 +408,10 @@ function showPage(page) {
   pageTasks.classList.toggle("hidden", page !== "tasks");
   pageSettings.classList.toggle("hidden", page !== "settings");
   navBtns.forEach(b => b.classList.toggle("active", b.dataset.page === page));
-  popoverSettingsBtn?.classList.toggle("active", page === "settings");
+  dockSettingsBtn?.classList.toggle("active", page === "settings");
+  if (dockSettingsBtn) {
+    dockSettingsBtn.title = page === "settings" ? "Вернуться к задачам" : "Настройки";
+  }
   updateFilterUI();
   renderTagFilters();
 }
@@ -414,37 +426,37 @@ const isInStandaloneMode = window.navigator.standalone === true || window.matchM
 const installSectionEl = document.getElementById("install-section");
 const uninstallSectionEl = document.getElementById("uninstall-section");
 const iosInstallSectionEl = document.getElementById("ios-install-section");
+const pwaFallbackSectionEl = document.getElementById("pwa-fallback-section");
 const appSectionDivider = document.getElementById("app-section-divider");
-
-function syncAppSectionDivider() {
-  const hasTopRow =
-    (installSectionEl && !installSectionEl.classList.contains("hidden")) ||
-    (uninstallSectionEl && !uninstallSectionEl.classList.contains("hidden")) ||
-    (iosInstallSectionEl && !iosInstallSectionEl.classList.contains("hidden"));
-  appSectionDivider?.classList.toggle("hidden", !hasTopRow);
-}
-
-if (isInStandaloneMode) {
-  uninstallSectionEl?.classList.remove("hidden");
-} else if (isIOS) {
-  iosInstallSectionEl?.classList.remove("hidden");
-}
-syncAppSectionDivider();
+const pwaManageModal = document.getElementById("pwa-manage-modal");
 
 let deferredInstallPrompt = null;
+
+function syncPwaRows() {
+  const showUninstall = isInStandaloneMode;
+  const showIos = !showUninstall && isIOS;
+  const showInstall = !showUninstall && !showIos && !!deferredInstallPrompt;
+  const showFallback = !showUninstall && !showIos && !showInstall;
+
+  uninstallSectionEl?.classList.toggle("hidden", !showUninstall);
+  iosInstallSectionEl?.classList.toggle("hidden", !showIos);
+  installSectionEl?.classList.toggle("hidden", !showInstall);
+  pwaFallbackSectionEl?.classList.toggle("hidden", !showFallback);
+  appSectionDivider?.classList.remove("hidden");
+}
+
+syncPwaRows();
 
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   if (isIOS || isInStandaloneMode) return;
   deferredInstallPrompt = e;
-  installSectionEl?.classList.remove("hidden");
-  syncAppSectionDivider();
+  syncPwaRows();
 });
 
 window.addEventListener("appinstalled", () => {
-  installSectionEl?.classList.add("hidden");
   deferredInstallPrompt = null;
-  syncAppSectionDivider();
+  syncPwaRows();
 });
 
 document.getElementById("install-btn")?.addEventListener("click", async () => {
@@ -452,8 +464,19 @@ document.getElementById("install-btn")?.addEventListener("click", async () => {
   deferredInstallPrompt.prompt();
   await deferredInstallPrompt.userChoice;
   deferredInstallPrompt = null;
-  installSectionEl?.classList.add("hidden");
-  syncAppSectionDivider();
+  syncPwaRows();
+});
+
+document.getElementById("pwa-manage-btn")?.addEventListener("click", () => {
+  pwaManageModal?.classList.remove("hidden");
+});
+
+document.getElementById("pwa-manage-close-btn")?.addEventListener("click", () => {
+  pwaManageModal?.classList.add("hidden");
+});
+
+pwaManageModal?.addEventListener("click", (e) => {
+  if (e.target === pwaManageModal) pwaManageModal.classList.add("hidden");
 });
 
 document.getElementById("uninstall-btn").addEventListener("click", () => {
@@ -542,9 +565,14 @@ function updateUserUI(user) {
 
     if (sidebarAvatar) sidebarAvatar.textContent = initial;
     if (sidebarUserEmail) sidebarUserEmail.textContent = email;
+    if (popoverAccountEmail) popoverAccountEmail.textContent = email;
     if (sidebarUserStatus) {
       sidebarUserStatus.textContent = "Firebase • онлайн";
       sidebarUserStatus.classList.remove("is-guest");
+    }
+    if (popoverAccountSub) {
+      popoverAccountSub.textContent = "Firebase • синхронизация";
+      popoverAccountSub.classList.remove("is-guest");
     }
     sidebarStatusDot?.classList.remove("is-guest");
     if (popoverAuthBtn && popoverAuthLabel) {
@@ -562,9 +590,14 @@ function updateUserUI(user) {
   } else {
     if (sidebarAvatar) sidebarAvatar.textContent = "Г";
     if (sidebarUserEmail) sidebarUserEmail.textContent = "Гость";
+    if (popoverAccountEmail) popoverAccountEmail.textContent = "Гость";
     if (sidebarUserStatus) {
       sidebarUserStatus.textContent = "Локальный режим";
       sidebarUserStatus.classList.add("is-guest");
+    }
+    if (popoverAccountSub) {
+      popoverAccountSub.textContent = "Локальный режим";
+      popoverAccountSub.classList.add("is-guest");
     }
     sidebarStatusDot?.classList.add("is-guest");
     if (popoverAuthBtn && popoverAuthLabel) {
@@ -1322,6 +1355,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     closeResetPasswordModal();
     closeProfilePopover();
+    document.getElementById("changelog-modal")?.classList.add("hidden");
+    pwaManageModal?.classList.add("hidden");
     return;
   }
   if (
@@ -1631,28 +1666,60 @@ function animatePlaceholder() {
 animatePlaceholder();
 
 // ==========================================
-// 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA (UpdateManager)
+// 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.2.0",
+  FALLBACK_VERSION: "1.3.0",
+  FALLBACK_CHANGELOG: [
+    {
+      version: "1.3.0",
+      date: "24.12.2026",
+      title: "Удобный док и прозрачные обновления",
+      items: [
+        "Нижняя панель сайдбара на ПК в стиле Discord: быстрые кнопки темы и настроек в 1 клик.",
+        "Индикатор доступного обновления на иконке настроек.",
+        "Живая кнопка проверки обновлений с анимацией и всплывающей подсказкой.",
+        "Окно «Что нового» с историей изменений прямо в настройках.",
+        "Строка установки/управления PWA теперь видна всегда и не пропадает в браузере."
+      ]
+    },
+    {
+      version: "1.2.0",
+      date: "24.12.2026",
+      title: "Сброс пароля и автообновления PWA",
+      items: [
+        "Добавлен сброс пароля на экране входа и внутри настроек аккаунта.",
+        "Внедрён Network-First Service Worker и система автообновлений через version.json.",
+        "Блок «Аккаунт» перенесён в нижнюю часть настроек."
+      ]
+    }
+  ],
   CHECK_COOLDOWN_MS: 5 * 60 * 1000,
   POLL_INTERVAL_MS: 10 * 60 * 1000,
+  MIN_MANUAL_CHECK_MS: 650,
   STORAGE_VERSION_KEY: "app_installed_version",
+  STORAGE_CHANGELOG_KEY: "app_cached_changelog",
   SESSION_RELOAD_KEY: "app_manual_reloaded_version",
 
   sessionVersion: null,
+  changelog: [],
   pendingUpdate: null,
   dismissedVersion: null,
   lastCheckAt: 0,
   isChecking: false,
   swReg: null,
-  changelogTimer: null,
+  autoHideTimer: null,
 
   els: {
     badge: document.getElementById("app-version-badge"),
     statusDesc: document.getElementById("update-status-desc"),
     rowIcon: document.getElementById("update-row-icon"),
     checkBtn: document.getElementById("check-update-btn"),
+    openChangelogBtn: document.getElementById("open-changelog-btn"),
+    changelogModal: document.getElementById("changelog-modal"),
+    changelogList: document.getElementById("changelog-list"),
+    changelogCurrentPill: document.getElementById("changelog-current-pill"),
+    changelogCloseBtn: document.getElementById("changelog-close-btn"),
     toast: document.getElementById("update-toast"),
     toastIcon: document.getElementById("update-toast-icon"),
     toastTitle: document.getElementById("update-toast-title"),
@@ -1661,6 +1728,18 @@ const UpdateManager = {
     toastApply: document.getElementById("update-toast-apply"),
     toastLater: document.getElementById("update-toast-later"),
     toastClose: document.getElementById("update-toast-close")
+  },
+
+  refreshIconSvg(spinning = false) {
+    return `<svg class="btn-refresh-icon${spinning ? " spinning" : ""}" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>`;
+  },
+
+  sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  },
+
+  formatNowTime() {
+    return new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
   },
 
   async fetchRemoteVersion() {
@@ -1674,12 +1753,36 @@ const UpdateManager = {
     if (!version) throw new Error("Empty version");
     const type = ["minor", "major", "critical"].includes(data.type) ? data.type : "minor";
     const message = String(data.message || "").trim();
-    return { version, type, message };
+    const changelog = Array.isArray(data.changelog) ? data.changelog : null;
+    return { version, type, message, changelog };
+  },
+
+  loadCachedChangelog() {
+    try {
+      const raw = localStorage.getItem(this.STORAGE_CHANGELOG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      }
+    } catch (_) {}
+    return this.FALLBACK_CHANGELOG;
+  },
+
+  saveChangelog(entries) {
+    if (Array.isArray(entries) && entries.length) {
+      this.changelog = entries;
+      try {
+        localStorage.setItem(this.STORAGE_CHANGELOG_KEY, JSON.stringify(entries));
+      } catch (_) {}
+    }
   },
 
   setBadge(version) {
     if (this.els.badge && version) {
       this.els.badge.textContent = `v${version}`;
+    }
+    if (this.els.changelogCurrentPill && version) {
+      this.els.changelogCurrentPill.textContent = `v${version}`;
     }
   },
 
@@ -1689,19 +1792,65 @@ const UpdateManager = {
     this.els.statusDesc.className = "settings-row-desc" + (tone ? ` status-${tone}` : "");
   },
 
-  setSettingsActionMode(hasUpdate, version = "") {
+  setCheckingVisual(active) {
+    this.els.rowIcon?.classList.toggle("is-spinning", active);
     const btn = this.els.checkBtn;
     if (!btn) return;
+    btn.disabled = active;
+    if (active) {
+      btn.className = "settings-outline-btn";
+      btn.innerHTML = `${this.refreshIconSvg(true)}<span>Проверяем…</span>`;
+    }
+  },
 
+  setSettingsActionMode(hasUpdate, version = "") {
+    const btn = this.els.checkBtn;
     this.els.rowIcon?.classList.toggle("has-update", hasUpdate);
+    dockUpdateDot?.classList.toggle("hidden", !hasUpdate);
 
+    if (!btn) return;
     if (hasUpdate) {
       btn.className = "settings-accent-btn";
       btn.innerHTML = `<span>Обновить до v${escapeHtml(version)}</span>`;
     } else {
       btn.className = "settings-outline-btn";
-      btn.innerHTML = `<span>Проверить</span>`;
+      btn.innerHTML = `${this.refreshIconSvg(false)}<span>Проверить</span>`;
     }
+  },
+
+  renderChangelog() {
+    const container = this.els.changelogList;
+    if (!container) return;
+
+    const currentVer = this.sessionVersion || localStorage.getItem(this.STORAGE_VERSION_KEY) || this.FALLBACK_VERSION;
+    const entries = this.changelog.length ? this.changelog : this.loadCachedChangelog();
+
+    container.innerHTML = entries.map((entry) => {
+      const isCurrent = entry.version === currentVer;
+      const itemsHtml = (entry.items || []).map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+      return `
+        <article class="changelog-entry ${isCurrent ? "is-current" : ""}">
+          <div class="changelog-entry-head">
+            <span class="changelog-entry-ver">
+              v${escapeHtml(entry.version)}
+              ${isCurrent ? '<span class="changelog-current-tag">Текущая</span>' : ""}
+            </span>
+            ${entry.date ? `<span class="changelog-entry-date">${escapeHtml(entry.date)}</span>` : ""}
+          </div>
+          ${entry.title ? `<p class="changelog-entry-title">${escapeHtml(entry.title)}</p>` : ""}
+          ${itemsHtml ? `<ul class="changelog-items">${itemsHtml}</ul>` : ""}
+        </article>
+      `;
+    }).join("");
+  },
+
+  openChangelogModal() {
+    this.renderChangelog();
+    this.els.changelogModal?.classList.remove("hidden");
+  },
+
+  closeChangelogModal() {
+    this.els.changelogModal?.classList.add("hidden");
   },
 
   prefetchInServiceWorker(timeoutMs = 2500) {
@@ -1736,9 +1885,9 @@ const UpdateManager = {
   },
 
   hideToast(rememberDismiss = false) {
-    if (this.changelogTimer) {
-      clearTimeout(this.changelogTimer);
-      this.changelogTimer = null;
+    if (this.autoHideTimer) {
+      clearTimeout(this.autoHideTimer);
+      this.autoHideTimer = null;
     }
     if (rememberDismiss && this.pendingUpdate) {
       this.dismissedVersion = this.pendingUpdate.version;
@@ -1746,20 +1895,30 @@ const UpdateManager = {
     this.els.toast?.classList.add("hidden");
   },
 
-  showToast({ mode, title, message, applyLabel = "Обновить", showActions = true }) {
-    const { toast, toastIcon, toastTitle, toastMessage, toastActions, toastApply } = this.els;
+  showToast({
+    mode,
+    title,
+    message,
+    applyLabel = "Обновить",
+    laterLabel = "Позже",
+    showActions = true,
+    showLater = true,
+    onApply = null,
+    autoHideMs = 0
+  }) {
+    const { toast, toastIcon, toastTitle, toastMessage, toastActions, toastApply, toastLater } = this.els;
     if (!toast) return;
 
-    if (this.changelogTimer) {
-      clearTimeout(this.changelogTimer);
-      this.changelogTimer = null;
+    if (this.autoHideTimer) {
+      clearTimeout(this.autoHideTimer);
+      this.autoHideTimer = null;
     }
 
-    toast.classList.remove("mode-major", "mode-critical", "mode-changelog");
+    toast.classList.remove("mode-major", "mode-critical", "mode-changelog", "mode-info");
     toast.classList.add(`mode-${mode}`);
 
     if (toastIcon) {
-      if (mode === "changelog") {
+      if (mode === "changelog" || mode === "info") {
         toastIcon.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
       } else if (mode === "critical") {
         toastIcon.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`;
@@ -1779,12 +1938,17 @@ const UpdateManager = {
     if (toastApply) {
       toastApply.disabled = false;
       toastApply.textContent = applyLabel;
+      toastApply.onclick = onApply || (() => this.applyPendingUpdate());
+    }
+    if (toastLater) {
+      toastLater.textContent = laterLabel;
+      toastLater.classList.toggle("hidden", !showLater);
     }
 
     toast.classList.remove("hidden");
 
-    if (mode === "changelog") {
-      this.changelogTimer = setTimeout(() => this.hideToast(false), 9000);
+    if (autoHideMs > 0) {
+      this.autoHideTimer = setTimeout(() => this.hideToast(false), autoHideMs);
     }
   },
 
@@ -1795,7 +1959,7 @@ const UpdateManager = {
     }
     if (this.els.checkBtn) {
       this.els.checkBtn.disabled = true;
-      this.els.checkBtn.innerHTML = "<span>Обновляем…</span>";
+      this.els.checkBtn.innerHTML = `${this.refreshIconSvg(true)}<span>Обновляем…</span>`;
     }
 
     if (this.pendingUpdate?.version) {
@@ -1821,9 +1985,8 @@ const UpdateManager = {
     this.isChecking = true;
     this.lastCheckAt = now;
 
-    if (manual && this.els.checkBtn) {
-      this.els.checkBtn.disabled = true;
-      this.els.checkBtn.innerHTML = "<span>Проверяем…</span>";
+    if (manual) {
+      this.setCheckingVisual(true);
       this.setStatus("Проверяем наличие обновлений…");
     }
 
@@ -1832,7 +1995,13 @@ const UpdateManager = {
     }
 
     try {
-      const remote = await this.fetchRemoteVersion();
+      const [remote] = manual
+        ? await Promise.all([this.fetchRemoteVersion(), this.sleep(this.MIN_MANUAL_CHECK_MS)])
+        : [await this.fetchRemoteVersion()];
+
+      if (remote.changelog) {
+        this.saveChangelog(remote.changelog);
+      }
 
       if (isInitial) {
         const prevInstalled = localStorage.getItem(this.STORAGE_VERSION_KEY);
@@ -1845,8 +2014,6 @@ const UpdateManager = {
         this.setStatus("Установлена актуальная версия", "ok");
         this.setSettingsActionMode(false);
 
-        // Если пользователь открыл приложение после перерыва и уже получил major/critical обновление —
-        // один раз мягко показываем «Что нового»
         if (
           prevInstalled &&
           prevInstalled !== remote.version &&
@@ -1858,7 +2025,14 @@ const UpdateManager = {
             mode: "changelog",
             title: `Обновлено до v${remote.version}`,
             message: remote.message,
-            showActions: false
+            applyLabel: "Что нового",
+            showActions: true,
+            showLater: false,
+            onApply: () => {
+              this.hideToast(false);
+              this.openChangelogModal();
+            },
+            autoHideMs: 10000
           });
         }
         return;
@@ -1873,9 +2047,21 @@ const UpdateManager = {
         this.setBadge(remote.version);
         this.setSettingsActionMode(false);
         this.setStatus(
-          manual ? `Установлена последняя версия (v${remote.version})` : "Установлена актуальная версия",
+          manual
+            ? `Проверено в ${this.formatNowTime()} • установлена последняя версия`
+            : "Установлена актуальная версия",
           "ok"
         );
+
+        if (manual) {
+          this.showToast({
+            mode: "info",
+            title: "Обновлений нет",
+            message: `У вас уже установлена последняя версия v${remote.version}.`,
+            showActions: false,
+            autoHideMs: 3600
+          });
+        }
         return;
       }
 
@@ -1899,7 +2085,7 @@ const UpdateManager = {
             showActions: true
           });
         }
-      } else if (remote.type === "major") {
+      } else if (remote.type === "major" || manual) {
         if (manual || this.dismissedVersion !== remote.version) {
           this.showToast({
             mode: "major",
@@ -1910,10 +2096,7 @@ const UpdateManager = {
           });
         }
       } else {
-        // minor: тихо обновится при следующем запуске, но в настройках кнопка «Обновить» уже доступна
-        if (!manual) {
-          this.setStatus(`Готова v${remote.version} — применится при следующем запуске`, "update");
-        }
+        this.setStatus(`Готова v${remote.version} — применится при следующем запуске`, "update");
       }
     } catch (_) {
       if (isInitial) {
@@ -1922,9 +2105,17 @@ const UpdateManager = {
         this.setStatus("Офлайн-режим • проверка при подключении");
       } else if (manual) {
         this.setStatus("Не удалось проверить обновления — проверьте интернет", "error");
+        this.showToast({
+          mode: "critical",
+          title: "Нет связи с сервером",
+          message: "Проверьте подключение к интернету и попробуйте снова.",
+          showActions: false,
+          autoHideMs: 4000
+        });
       }
     } finally {
       this.isChecking = false;
+      this.setCheckingVisual(false);
       if (this.els.checkBtn) {
         this.els.checkBtn.disabled = false;
         if (!this.pendingUpdate) {
@@ -1937,6 +2128,7 @@ const UpdateManager = {
   },
 
   init() {
+    this.changelog = this.loadCachedChangelog();
     const initialKnown = localStorage.getItem(this.STORAGE_VERSION_KEY) || this.FALLBACK_VERSION;
     this.setBadge(initialKnown);
 
@@ -1948,7 +2140,12 @@ const UpdateManager = {
       }
     });
 
-    this.els.toastApply?.addEventListener("click", () => this.applyPendingUpdate());
+    this.els.openChangelogBtn?.addEventListener("click", () => this.openChangelogModal());
+    this.els.changelogCloseBtn?.addEventListener("click", () => this.closeChangelogModal());
+    this.els.changelogModal?.addEventListener("click", (e) => {
+      if (e.target === this.els.changelogModal) this.closeChangelogModal();
+    });
+
     this.els.toastLater?.addEventListener("click", () => this.hideToast(true));
     this.els.toastClose?.addEventListener("click", () => this.hideToast(true));
 
