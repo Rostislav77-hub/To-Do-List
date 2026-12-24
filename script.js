@@ -87,13 +87,15 @@ const DataStore = {
     }
   },
 
-  async createTodo(text, tagId, isGuest, userId) {
+  async createTodo(text, tagIds, isGuest, userId) {
+    const cleanTagIds = Array.isArray(tagIds) ? tagIds.filter(Boolean) : (tagIds ? [tagIds] : []);
     const payload = {
       text,
       done: false,
       created_at: new Date().toISOString(),
       done_at: null,
-      tag_id: tagId || null
+      tag_ids: cleanTagIds,
+      tag_id: cleanTagIds[0] || null
     };
 
     if (isGuest || !hasCloud || !userId) {
@@ -157,10 +159,12 @@ const DataStore = {
   },
 
   async fetchTags(isGuest, userId) {
-    if (isGuest || !hasCloud || !userId) return this.getLocalTags();
+    if (isGuest || !hasCloud || !userId) {
+      return this.getLocalTags().map(window.TagService.normalizeTag);
+    }
     try {
       const snap = await userTagsRef(userId).orderBy("created_at", "asc").get();
-      return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      return snap.docs.map(doc => window.TagService.normalizeTag({ id: doc.id, ...doc.data() }));
     } catch (error) {
       console.error("Ошибка загрузки тегов:", error);
       return [];
@@ -168,33 +172,45 @@ const DataStore = {
   },
 
   async saveTag(tagPayload, editingId, isGuest, userId) {
+    const cleanPayload = {
+      name: String(tagPayload.name || "").trim(),
+      color: window.TagService.sanitizeColor(tagPayload.color),
+      icon: tagPayload.icon || "dot"
+    };
+
     if (isGuest || !hasCloud || !userId) {
       const localTags = this.getLocalTags();
       if (editingId) {
-        const updated = localTags.map(t => t.id === editingId ? { ...t, ...tagPayload } : t);
+        const updated = localTags.map(t => t.id === editingId ? { ...t, ...cleanPayload } : t);
         this.saveLocalTags(updated);
+        return window.TagService.normalizeTag(updated.find(t => t.id === editingId));
       } else {
-        localTags.push({
-          id: "tag_" + Date.now(),
-          ...tagPayload,
+        const created = window.TagService.normalizeTag({
+          id: "tag_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+          ...cleanPayload,
           created_at: new Date().toISOString()
         });
+        localTags.push(created);
         this.saveLocalTags(localTags);
+        return created;
       }
-      return;
     }
 
     try {
       if (editingId) {
-        await userTagsRef(userId).doc(editingId).update(tagPayload);
+        await userTagsRef(userId).doc(editingId).update(cleanPayload);
+        return window.TagService.normalizeTag({ id: editingId, ...cleanPayload });
       } else {
-        await userTagsRef(userId).add({
-          ...tagPayload,
-          created_at: new Date().toISOString()
+        const createdAt = new Date().toISOString();
+        const ref = await userTagsRef(userId).add({
+          ...cleanPayload,
+          created_at: createdAt
         });
+        return window.TagService.normalizeTag({ id: ref.id, ...cleanPayload, created_at: createdAt });
       }
     } catch (error) {
       console.error("Ошибка сохранения тега:", error);
+      return null;
     }
   },
 
@@ -202,15 +218,30 @@ const DataStore = {
     if (isGuest || !hasCloud || !userId) {
       const localTags = this.getLocalTags().filter(t => t.id !== tagId);
       this.saveLocalTags(localTags);
-      const localTodos = this.getLocalTodos().map(t => t.tag_id === tagId ? { ...t, tag_id: null } : t);
+      const localTodos = this.getLocalTodos().map(t => {
+        const nextIds = window.TagService.getTodoTagIds(t).filter(id => id !== tagId);
+        return { ...t, tag_ids: nextIds, tag_id: nextIds[0] || null };
+      });
       this.saveLocalTodos(localTodos);
       return;
     }
 
     try {
       const batch = window.fbDb.batch();
-      const linkedTodos = await userTodosRef(userId).where("tag_id", "==", tagId).get();
-      linkedTodos.forEach(doc => batch.update(doc.ref, { tag_id: null }));
+      const [arraySnap, legacySnap] = await Promise.all([
+        userTodosRef(userId).where("tag_ids", "array-contains", tagId).get(),
+        userTodosRef(userId).where("tag_id", "==", tagId).get()
+      ]);
+
+      const visited = new Set();
+      [...arraySnap.docs, ...legacySnap.docs].forEach((doc) => {
+        if (visited.has(doc.id)) return;
+        visited.add(doc.id);
+        const data = doc.data();
+        const nextIds = window.TagService.getTodoTagIds(data).filter(id => id !== tagId);
+        batch.update(doc.ref, { tag_ids: nextIds, tag_id: nextIds[0] || null });
+      });
+
       batch.delete(userTagsRef(userId).doc(tagId));
       await batch.commit();
     } catch (error) {
@@ -259,8 +290,6 @@ const settingsPasswordStatus = document.getElementById("settings-password-status
 
 // Элементы десктопного сайдбара и меню профиля
 const desktopViewTitle = document.getElementById("desktop-view-title");
-const desktopActiveTagBar = document.getElementById("desktop-active-tag-bar");
-const desktopActiveTagPill = document.getElementById("desktop-active-tag-pill");
 const sidebarCollapseBtn = document.getElementById("sidebar-collapse-btn");
 const sidebarCountActive = document.getElementById("sidebar-count-active");
 const sidebarCountAll = document.getElementById("sidebar-count-all");
@@ -283,11 +312,8 @@ const popoverAuthLabel = document.getElementById("popover-auth-label");
 let todos = [];
 let tags = [];
 let activePage = "tasks";
-let activeFilter = "active";
-let activeTagFilter = null;
-let selectedTagId = null;
-let editingTagId = null;
-let selectedColor = "#4A90D9";
+let filterState = window.FilterEngine.createState();
+let composerTagIds = [];
 
 let activeTab = "login";
 let currentUser = null;
@@ -413,7 +439,7 @@ function showPage(page) {
     dockSettingsBtn.title = page === "settings" ? "Вернуться к задачам" : "Настройки";
   }
   updateFilterUI();
-  renderTagFilters();
+  syncTagViews();
 }
 
 navBtns.forEach(btn => btn.addEventListener("click", () => showPage(btn.dataset.page)));
@@ -524,24 +550,29 @@ async function syncGuestDataToCloud(userId) {
     const tagIdMap = {};
 
     localTags.forEach(t => {
+      const norm = window.TagService.normalizeTag(t);
       const newRef = userTagsRef(userId).doc();
       tagIdMap[t.id] = newRef.id;
       batch.set(newRef, {
-        name: t.name,
-        color: t.color,
-        emoji: t.emoji || "",
-        created_at: t.created_at || new Date().toISOString()
+        name: norm.name,
+        color: norm.color,
+        icon: norm.icon,
+        created_at: norm.created_at
       });
     });
 
     localTodos.forEach(t => {
       const newRef = userTodosRef(userId).doc();
+      const mappedIds = window.TagService.getTodoTagIds(t)
+        .map(oldId => tagIdMap[oldId])
+        .filter(Boolean);
       batch.set(newRef, {
         text: t.text,
         done: !!t.done,
         created_at: t.created_at || new Date().toISOString(),
         done_at: t.done_at || null,
-        tag_id: t.tag_id && tagIdMap[t.tag_id] ? tagIdMap[t.tag_id] : null
+        tag_ids: mappedIds,
+        tag_id: mappedIds[0] || null
       });
     });
 
@@ -635,9 +666,11 @@ function showAuth() {
   currentUser = null;
   todos = [];
   tags = [];
-  selectedTagId = null;
-  activeTagFilter = null;
-  updateTagPickBtn();
+  composerTagIds = [];
+  filterState = window.FilterEngine.createState();
+  window.TagUI.closePopover();
+  window.TagUI.closeModal();
+  window.TagUI.renderComposerButton();
 
   activeTab = "login";
   localStorage.removeItem("guest_mode_active");
@@ -1017,6 +1050,14 @@ eyeBtn.addEventListener("click", () => {
 // ==========================================
 // 7. РАБОТА С ЗАДАЧАМИ И REALTIME-СИНХРОНИЗАЦИЯ
 // ==========================================
+function syncTagViews(stats = null) {
+  const s = stats || window.FilterEngine.getStats(todos, tags);
+  window.TagUI.renderFilters(s);
+  window.TagUI.renderSettingsList(s);
+  window.TagUI.renderComposerButton();
+  window.TagUI.refreshPopover();
+}
+
 function subscribeRealtime(userId) {
   unsubscribeRealtime();
 
@@ -1024,9 +1065,10 @@ function subscribeRealtime(userId) {
     .orderBy("created_at", "asc")
     .onSnapshot(
       (snap) => {
-        tags = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        renderTagFilters();
-        renderTagsList();
+        tags = snap.docs.map(doc => window.TagService.normalizeTag({ id: doc.id, ...doc.data() }));
+        const validSet = new Set(tags.map(t => t.id));
+        window.FilterEngine.pruneDeletedTags(filterState, validSet);
+        composerTagIds = composerTagIds.filter(id => validSet.has(id));
         render();
       },
       (err) => console.error("Realtime tags error:", err)
@@ -1037,28 +1079,40 @@ function subscribeRealtime(userId) {
     .onSnapshot(
       (snap) => {
         todos = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        renderTagFilters();
         render();
       },
       (err) => console.error("Realtime todos error:", err)
     );
 }
 
+async function loadTags() {
+  tags = await DataStore.fetchTags(isGuest, currentUser?.uid);
+  const validSet = new Set(tags.map(t => t.id));
+  window.FilterEngine.pruneDeletedTags(filterState, validSet);
+  composerTagIds = composerTagIds.filter(id => validSet.has(id));
+}
+
 async function loadTodos() {
   todos = await DataStore.fetchTodos(isGuest, currentUser?.uid);
-  renderTagFilters();
   render();
 }
 
-async function insertTodo(text) {
-  const tagToAttach = selectedTagId;
-  selectedTagId = null;
-  updateTagPickBtn();
+async function insertTodo(rawText) {
+  const { cleanText, matchedTagIds } = window.TagService.extractHashtags(rawText, tags);
 
-  const created = await DataStore.createTodo(text, tagToAttach, isGuest, currentUser?.uid);
+  const combinedIds = [];
+  for (const id of [...composerTagIds, ...matchedTagIds]) {
+    if (!combinedIds.includes(id) && combinedIds.length < window.TagService.MAX_TAGS_PER_TODO) {
+      combinedIds.push(id);
+    }
+  }
+
+  composerTagIds = [];
+  window.TagUI.renderComposerButton();
+
+  const created = await DataStore.createTodo(cleanText, combinedIds, isGuest, currentUser?.uid);
   if (created && isGuest) {
     todos = DataStore.getLocalTodos();
-    renderTagFilters();
     render();
   }
 }
@@ -1071,7 +1125,7 @@ function formatDate(iso) {
 }
 
 function escapeHtml(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return window.TagService.escapeHtml(s);
 }
 
 const iconCreated = `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><circle cx="5.5" cy="5.5" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 3v2.5l1.5 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`;
@@ -1086,40 +1140,26 @@ function updateDesktopHeader() {
     all: 'Все <span>задачи</span>',
     done: 'Выполненные <span>задачи</span>'
   };
-  desktopViewTitle.innerHTML = titles[activeFilter] || titles.active;
-
-  if (desktopActiveTagBar && desktopActiveTagPill) {
-    const activeTag = activeTagFilter ? tags.find(t => t.id === activeTagFilter) : null;
-    if (activeTag) {
-      desktopActiveTagPill.textContent = `${activeTag.emoji || ""} ${activeTag.name}`.trim();
-      desktopActiveTagPill.style.background = activeTag.color;
-      desktopActiveTagBar.classList.remove("hidden");
-    } else {
-      desktopActiveTagBar.classList.add("hidden");
-    }
-  }
+  desktopViewTitle.innerHTML = titles[filterState.status] || titles.active;
 }
 
 function render() {
-  let visible = todos.filter(t => activeFilter === "all" ? true : activeFilter === "done" ? t.done : !t.done);
-  if (activeTagFilter) visible = visible.filter(t => t.tag_id === activeTagFilter);
+  const stats = window.FilterEngine.getStats(todos, tags);
+  const visible = window.FilterEngine.getVisibleTodos(todos, filterState, stats.validIdSet);
 
-  const total = todos.length;
-  const done = todos.filter(t => t.done).length;
-  const left = total - done;
+  statTotal.textContent = stats.total;
+  statDone.textContent = stats.done;
+  statLeft.textContent = stats.left;
 
-  statTotal.textContent = total;
-  statDone.textContent = done;
-  statLeft.textContent = left;
-
-  if (sidebarCountAll) sidebarCountAll.textContent = total;
-  if (sidebarCountDone) sidebarCountDone.textContent = done;
-  if (sidebarCountActive) sidebarCountActive.textContent = left;
+  if (sidebarCountAll) sidebarCountAll.textContent = stats.total;
+  if (sidebarCountDone) sidebarCountDone.textContent = stats.done;
+  if (sidebarCountActive) sidebarCountActive.textContent = stats.left;
 
   updateDesktopHeader();
+  syncTagViews(stats);
 
-  clearBtn.disabled = done === 0;
-  footerMsg.textContent = total ? `${done} из ${total} выполнено` : "";
+  clearBtn.disabled = stats.done === 0;
+  footerMsg.textContent = stats.total ? `${stats.done} из ${stats.total} выполнено` : "";
 
   list.innerHTML = "";
 
@@ -1130,13 +1170,17 @@ function render() {
     let title = "Список пуст";
     let sub = "Добавьте первую задачу выше";
 
-    if (activeTagFilter) {
-      title = "По этому тегу задач нет";
+    if (filterState.untaggedOnly) {
+      icon = iconEmptyCheck;
+      title = "Все задачи разобраны";
+      sub = "Неразобранных задач без тега не осталось";
+    } else if (filterState.tagIds.length > 0) {
+      title = filterState.tagIds.length > 1 ? "По этим тегам задач нет" : "По этому тегу задач нет";
       sub = "Выберите другой тег или сбросьте фильтр";
-    } else if (activeFilter === "done") {
+    } else if (filterState.status === "done") {
       title = "Нет выполненных задач";
       sub = "Завершённые дела появятся здесь";
-    } else if (activeFilter === "active" && total > 0) {
+    } else if (filterState.status === "active" && stats.total > 0) {
       icon = iconEmptyCheck;
       title = "Все задачи выполнены";
       sub = "Можно отдохнуть или запланировать что-то новое";
@@ -1152,7 +1196,7 @@ function render() {
   }
 
   const shown = visible.slice(0, visibleCount);
-  shown.forEach(t => list.appendChild(createItem(t)));
+  shown.forEach(t => list.appendChild(createItem(t, stats.validIdSet)));
 
   const remaining = visible.length - shown.length;
   if (remaining > 0) {
@@ -1182,15 +1226,23 @@ function render() {
   }
 }
 
-function createItem(todo) {
+function createItem(todo, validIdSet) {
   const li = document.createElement("li");
   li.className = "todo-item" + (todo.done ? " done" : "");
   li.dataset.id = todo.id;
 
-  const tag = todo.tag_id ? tags.find(t => t.id === todo.tag_id) : null;
-  const tagHtml = tag
-    ? `<span class="tag-pill item-tag-pill" data-todo-id="${todo.id}" style="background:${tag.color};cursor:pointer">${tag.emoji || ""} ${escapeHtml(tag.name)}</span>`
-    : `<button class="add-tag-to-item" data-todo-id="${todo.id}" type="button">+ тег</button>`;
+  const todoTagIds = window.TagService.getTodoTagIds(todo, validIdSet);
+  const todoTags = todoTagIds.map(id => tags.find(t => t.id === id)).filter(Boolean);
+
+  const pillsHtml = todoTags
+    .map(tag => window.TagService.renderPill(tag, { clickable: true, extraClass: "item-tag-pill" }))
+    .join("");
+
+  const addTagTriggerHtml = todoTags.length === 0
+    ? `<button class="add-tag-to-item" type="button">+ тег</button>`
+    : (todoTags.length < window.TagService.MAX_TAGS_PER_TODO
+        ? `<button class="add-tag-to-item compact-plus" title="Добавить или изменить теги" type="button">+</button>`
+        : "");
 
   const doneDateHtml = todo.done_at ? `<span class="todo-date date-done">${iconDone} Выполнено: ${formatDate(todo.done_at)}</span>` : "";
 
@@ -1201,7 +1253,10 @@ function createItem(todo) {
     <div class="todo-body">
       <span class="todo-text">${escapeHtml(todo.text)}</span>
       <div class="todo-bottom-row">
-        ${tagHtml}
+        <div class="todo-tags-row">
+          ${pillsHtml}
+          ${addTagTriggerHtml}
+        </div>
         <div class="todo-dates">
           <span class="todo-date">${iconCreated} Создано: ${formatDate(todo.created_at)}</span>
           ${doneDateHtml}
@@ -1216,62 +1271,24 @@ function createItem(todo) {
   li.querySelector(".check-btn").addEventListener("click", () => toggleDone(todo));
   li.querySelector(".del-btn").addEventListener("click", () => deleteItem(li, todo.id));
 
-  const tagTrigger = li.querySelector(".item-tag-pill, .add-tag-to-item");
-  if (tagTrigger) {
-    tagTrigger.addEventListener("click", (e) => {
+  li.querySelectorAll(".item-tag-pill, .add-tag-to-item").forEach((trigger) => {
+    trigger.addEventListener("click", (e) => {
       e.stopPropagation();
-      openItemTagPicker(todo, tagTrigger);
+      window.TagUI.openPopover({ mode: "todo", todoId: todo.id, anchorEl: trigger });
     });
-  }
+  });
 
   return li;
 }
 
-async function updateTodoTag(todoId, tagId) {
-  todos = todos.map(t => t.id === todoId ? { ...t, tag_id: tagId } : t);
+async function updateTodoTags(todoId, nextTagIds) {
+  const cleanIds = nextTagIds.slice(0, window.TagService.MAX_TAGS_PER_TODO);
+  const fields = { tag_ids: cleanIds, tag_id: cleanIds[0] || null };
+  todos = todos.map(t => t.id === todoId ? { ...t, ...fields } : t);
   if (isGuest) {
-    renderTagFilters();
     render();
   }
-  await DataStore.updateTodo(todoId, { tag_id: tagId }, isGuest, todos, currentUser?.uid);
-}
-
-function openItemTagPicker(todo, anchor) {
-  document.querySelectorAll(".item-tag-dropdown").forEach(d => d.remove());
-
-  const dropdown = document.createElement("div");
-  dropdown.className = "item-tag-dropdown";
-
-  if (tags.length === 0) {
-    dropdown.innerHTML = `<span style="font-size:.75rem;color:var(--muted);padding:4px 8px;">Сначала создайте теги в Настройках</span>`;
-  } else {
-    dropdown.innerHTML = `
-      <button class="tag-pill-pick no-tag" data-pick="null" type="button">✕ Без тега</button>
-      ${tags.map(t => `
-        <button class="tag-pill-pick ${todo.tag_id === t.id ? "selected" : ""}"
-          data-pick="${t.id}"
-          style="background:${t.color}"
-          type="button"
-        >${t.emoji || ""} ${escapeHtml(t.name)}</button>
-      `).join("")}
-    `;
-  }
-
-  anchor.parentElement.appendChild(dropdown);
-
-  dropdown.querySelectorAll(".tag-pill-pick").forEach(btn => {
-    btn.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      const val = btn.dataset.pick;
-      await updateTodoTag(todo.id, val === "null" ? null : val);
-      dropdown.remove();
-    });
-  });
-
-  setTimeout(() => {
-    const close = () => dropdown.remove();
-    document.addEventListener("click", close, { once: true });
-  }, 0);
+  await DataStore.updateTodo(todoId, fields, isGuest, todos, currentUser?.uid);
 }
 
 async function addTodo() {
@@ -1283,8 +1300,8 @@ async function addTodo() {
     return;
   }
   input.value = "";
-  if (activeFilter === "done") {
-    activeFilter = "active";
+  if (filterState.status === "done") {
+    filterState.status = "active";
     updateFilterUI();
   }
   await insertTodo(text);
@@ -1296,7 +1313,6 @@ async function toggleDone(todo) {
   const doneAt = nowDone ? new Date().toISOString() : null;
   todos = todos.map(t => t.id === todo.id ? { ...t, done: nowDone, done_at: doneAt } : t);
   if (isGuest) {
-    renderTagFilters();
     render();
   }
   await DataStore.updateTodo(todo.id, { done: nowDone, done_at: doneAt }, isGuest, todos, currentUser?.uid);
@@ -1307,7 +1323,6 @@ async function deleteItem(li, id) {
   li.addEventListener("animationend", async () => {
     todos = todos.filter(t => t.id !== id);
     if (isGuest) {
-      renderTagFilters();
       render();
     }
     await DataStore.removeTodo(id, isGuest, todos, currentUser?.uid);
@@ -1318,7 +1333,6 @@ async function clearDone() {
   const doneIds = todos.filter(t => t.done).map(t => t.id);
   todos = todos.filter(t => !t.done);
   if (isGuest) {
-    renderTagFilters();
     render();
   }
   await DataStore.clearCompletedTodos(doneIds, isGuest, todos, currentUser?.uid);
@@ -1327,14 +1341,14 @@ async function clearDone() {
 function updateFilterUI() {
   filterBtns.forEach(b => {
     const isDesktopSidebarBtn = b.classList.contains("sidebar-item");
-    const shouldBeActive = b.dataset.filter === activeFilter && (!isDesktopSidebarBtn || activePage === "tasks");
+    const shouldBeActive = b.dataset.filter === filterState.status && (!isDesktopSidebarBtn || activePage === "tasks");
     b.classList.toggle("active", shouldBeActive);
   });
 }
 
 filterBtns.forEach(btn => {
   btn.addEventListener("click", () => {
-    activeFilter = btn.dataset.filter;
+    filterState.status = btn.dataset.filter;
     visibleCount = 10;
     if (activePage !== "tasks") {
       showPage("tasks");
@@ -1346,8 +1360,8 @@ filterBtns.forEach(btn => {
 });
 
 document.getElementById("clear-tag-filter-btn")?.addEventListener("click", () => {
-  activeTagFilter = null;
-  renderTagFilters();
+  window.FilterEngine.clearTagFilters(filterState);
+  visibleCount = 10;
   render();
 });
 
@@ -1355,6 +1369,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     closeResetPasswordModal();
     closeProfilePopover();
+    window.TagUI.closePopover();
+    window.TagUI.closeModal();
     document.getElementById("changelog-modal")?.classList.add("hidden");
     pwaManageModal?.classList.add("hidden");
     return;
@@ -1373,253 +1389,68 @@ input.addEventListener("keydown", (e) => { if (e.key === "Enter") addTodo(); });
 clearBtn.addEventListener("click", clearDone);
 
 // ==========================================
-// 8. УПРАВЛЕНИЕ ТЕГАМИ (ПК САЙДБАР + МОБИЛЬНЫЕ ЧИПЫ)
+// 8. ПОДКЛЮЧЕНИЕ МОДУЛЯ ТЕГОВ (TagUI)
 // ==========================================
-async function loadTags() {
-  tags = await DataStore.fetchTags(isGuest, currentUser?.uid);
-  renderTagFilters();
-  renderTagsList();
-}
+window.TagUI.init({
+  getTags: () => tags,
+  getTodos: () => todos,
+  getFilterState: () => filterState,
+  getActivePage: () => activePage,
+  getComposerTagIds: () => composerTagIds,
+  setComposerTagIds: (ids) => {
+    composerTagIds = ids.slice(0, window.TagService.MAX_TAGS_PER_TODO);
+    window.TagUI.renderComposerButton();
+  },
 
-function toggleTagFilter(tagId) {
-  activeTagFilter = activeTagFilter === tagId ? null : tagId;
-  visibleCount = 10;
-  if (activePage !== "tasks") {
-    showPage("tasks");
-  }
-  renderTagFilters();
-  render();
-}
+  onToggleTagFilter: (tagId, additive) => {
+    window.FilterEngine.toggleTag(filterState, tagId, additive);
+    visibleCount = 10;
+    if (activePage !== "tasks") showPage("tasks");
+    render();
+  },
 
-function renderTagFilters() {
-  // 1) Мобильная лента тегов
-  const mobileContainer = document.getElementById("tag-filters");
-  if (mobileContainer) {
-    if (!tags.length) {
-      mobileContainer.innerHTML = "";
-    } else {
-      mobileContainer.innerHTML = tags.map(t => `
-        <button class="tag-filter-btn ${activeTagFilter === t.id ? "active" : ""}"
-          data-tag-id="${t.id}"
-          style="background:${t.color}"
-          type="button"
-        >${t.emoji || ""} ${escapeHtml(t.name)}</button>
-      `).join("");
+  onRemoveTagFilter: (tagId) => {
+    window.FilterEngine.removeTagFilter(filterState, tagId);
+    visibleCount = 10;
+    render();
+  },
 
-      mobileContainer.querySelectorAll(".tag-filter-btn").forEach(btn => {
-        btn.addEventListener("click", () => toggleTagFilter(btn.dataset.tagId));
-      });
+  onToggleUntaggedFilter: () => {
+    window.FilterEngine.toggleUntagged(filterState);
+    visibleCount = 10;
+    if (activePage !== "tasks") showPage("tasks");
+    render();
+  },
+
+  onUpdateTodoTags: async (todoId, nextIds) => {
+    await updateTodoTags(todoId, nextIds);
+  },
+
+  onSaveTag: async (payload, editId) => {
+    const saved = await DataStore.saveTag(payload, editId, isGuest, currentUser?.uid);
+    if (saved) {
+      if (editId) {
+        tags = tags.map(t => t.id === editId ? { ...t, ...saved } : t);
+      } else if (!tags.some(t => t.id === saved.id)) {
+        tags = [...tags, saved];
+      }
+      render();
     }
-  }
+    return saved;
+  },
 
-  // 2) Десктопный сайдбар тегов со счётчиками
-  const sidebarContainer = document.getElementById("sidebar-tags-list");
-  if (sidebarContainer) {
-    if (!tags.length) {
-      sidebarContainer.innerHTML = '<p class="sidebar-tags-empty">Нажмите +, чтобы создать тег</p>';
-    } else {
-      sidebarContainer.innerHTML = tags.map(t => {
-        const count = todos.filter(item => item.tag_id === t.id && !item.done).length;
-        const label = `${t.emoji ? t.emoji + " " : ""}${t.name}`;
-        return `
-          <button class="sidebar-item sidebar-tag-btn ${activeTagFilter === t.id && activePage === "tasks" ? "active" : ""}"
-            data-tag-id="${t.id}"
-            title="${escapeHtml(label)} (${count})"
-            type="button"
-          >
-            <span class="sidebar-item-left">
-              <span class="sidebar-tag-dot" style="background:${t.color}"></span>
-              <span class="sidebar-label">${escapeHtml(label)}</span>
-            </span>
-            <span class="sidebar-badge">${count}</span>
-          </button>
-        `;
-      }).join("");
-
-      sidebarContainer.querySelectorAll(".sidebar-tag-btn").forEach(btn => {
-        btn.addEventListener("click", () => toggleTagFilter(btn.dataset.tagId));
-      });
-    }
-  }
-}
-
-function renderTagsList() {
-  const container = document.getElementById("tags-list");
-  if (!tags.length) {
-    container.innerHTML = '<p class="tags-empty">Тегов пока нет — добавьте первый, чтобы группировать задачи.</p>';
-    return;
-  }
-  container.innerHTML = tags.map(t => `
-    <div class="tag-list-item">
-      <div class="tag-list-pill">
-        <span class="tag-list-dot" style="background:${t.color}"></span>
-        ${t.emoji || ""} ${escapeHtml(t.name)}
-      </div>
-      <div class="tag-list-actions">
-        <button class="tag-action-btn" data-edit="${t.id}" title="Редактировать" type="button">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-            <path d="M9.5 2.5l2 2L4 12H2v-2L9.5 2.5z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
-        <button class="tag-action-btn delete" data-delete="${t.id}" title="Удалить" type="button">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-            <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-  `).join("");
-
-  container.querySelectorAll("[data-edit]").forEach(btn => {
-    btn.addEventListener("click", () => openTagModal(btn.dataset.edit));
-  });
-  container.querySelectorAll("[data-delete]").forEach(btn => {
-    btn.addEventListener("click", () => deleteTag(btn.dataset.delete));
-  });
-}
-
-function renderTagPicker() {
-  const dropdown = document.getElementById("tag-picker-dropdown");
-  if (!tags.length) {
-    dropdown.innerHTML = `<span style="font-size:.8rem;color:var(--muted);padding:4px 8px;">Тегов пока нет. Создайте их в Настройках или через «+» в боковой панели!</span>`;
-    return;
-  }
-  dropdown.innerHTML = `
-    <button class="tag-pill-pick no-tag" data-pick="null" type="button">✕ Без тега</button>
-    ${tags.map(t => `
-      <button class="tag-pill-pick ${selectedTagId === t.id ? "selected" : ""}"
-        data-pick="${t.id}"
-        style="background:${t.color}"
-        type="button"
-      >${t.emoji || ""} ${escapeHtml(t.name)}</button>
-    `).join("")}
-  `;
-  dropdown.querySelectorAll(".tag-pill-pick").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const val = btn.dataset.pick;
-      selectedTagId = val === "null" ? null : val;
-      updateTagPickBtn();
-      dropdown.classList.add("hidden");
+  onDeleteTag: async (tagId) => {
+    composerTagIds = composerTagIds.filter(id => id !== tagId);
+    window.FilterEngine.removeTagFilter(filterState, tagId);
+    tags = tags.filter(t => t.id !== tagId);
+    todos = todos.map(t => {
+      const nextIds = window.TagService.getTodoTagIds(t).filter(id => id !== tagId);
+      return { ...t, tag_ids: nextIds, tag_id: nextIds[0] || null };
     });
-  });
-}
-
-function updateTagPickBtn() {
-  const btn = document.getElementById("tag-pick-btn");
-  const label = document.getElementById("tag-pick-label");
-  if (selectedTagId) {
-    const tag = tags.find(t => t.id === selectedTagId);
-    if (tag) {
-      label.textContent = `${tag.emoji || ""} ${tag.name}`.trim();
-      btn.style.setProperty("--tag-color", tag.color);
-      btn.classList.add("has-tag");
-      return;
-    }
-  }
-  label.textContent = "Тег";
-  btn.classList.remove("has-tag");
-  btn.style.removeProperty("--tag-color");
-}
-
-document.getElementById("tag-pick-btn").addEventListener("click", () => {
-  const dropdown = document.getElementById("tag-picker-dropdown");
-  if (dropdown.classList.contains("hidden")) {
-    renderTagPicker();
-    dropdown.classList.remove("hidden");
-  } else {
-    dropdown.classList.add("hidden");
-  }
-});
-
-document.addEventListener("click", e => {
-  const dropdown = document.getElementById("tag-picker-dropdown");
-  const pickBtn = document.getElementById("tag-pick-btn");
-  if (!dropdown.contains(e.target) && e.target !== pickBtn && !pickBtn.contains(e.target)) {
-    dropdown.classList.add("hidden");
-  }
-});
-
-function openTagModal(editId = null) {
-  editingTagId = editId;
-  selectedColor = "#4A90D9";
-  const modal = document.getElementById("tag-modal");
-  document.getElementById("tag-modal-title").textContent = editId ? "Редактировать тег" : "Новый тег";
-  if (editId) {
-    const tag = tags.find(t => t.id === editId);
-    if (tag) {
-      document.getElementById("tag-name-input").value = tag.name;
-      document.getElementById("tag-emoji-input").value = tag.emoji || "";
-      selectedColor = tag.color;
-    }
-  } else {
-    document.getElementById("tag-name-input").value = "";
-    document.getElementById("tag-emoji-input").value = "";
-  }
-  updateColorOptions();
-  updateTagPreview();
-  modal.classList.remove("hidden");
-}
-
-function updateColorOptions() {
-  document.querySelectorAll(".color-opt").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.color === selectedColor);
-  });
-}
-
-function updateTagPreview() {
-  const name = document.getElementById("tag-name-input").value || "Название";
-  const emoji = document.getElementById("tag-emoji-input").value || "";
-  const pill = document.getElementById("tag-preview-pill");
-  pill.textContent = `${emoji} ${name}`.trim();
-  pill.style.background = selectedColor;
-}
-
-document.getElementById("tag-name-input").addEventListener("input", updateTagPreview);
-document.getElementById("tag-emoji-input").addEventListener("input", updateTagPreview);
-
-document.getElementById("color-options").addEventListener("click", e => {
-  const btn = e.target.closest(".color-opt");
-  if (!btn) return;
-  selectedColor = btn.dataset.color;
-  updateColorOptions();
-  updateTagPreview();
-});
-
-document.getElementById("add-tag-btn").addEventListener("click", () => openTagModal());
-document.getElementById("sidebar-add-tag-btn")?.addEventListener("click", () => openTagModal());
-
-document.getElementById("tag-save-btn").addEventListener("click", async () => {
-  const name = document.getElementById("tag-name-input").value.trim();
-  if (!name) return;
-  const emoji = document.getElementById("tag-emoji-input").value.trim();
-
-  await DataStore.saveTag({ name, color: selectedColor, emoji }, editingTagId, isGuest, currentUser?.uid);
-  if (isGuest) {
-    await loadTags();
     render();
+    await DataStore.removeTag(tagId, isGuest, currentUser?.uid);
   }
-  document.getElementById("tag-modal").classList.add("hidden");
 });
-
-document.getElementById("tag-cancel-btn").addEventListener("click", () => {
-  document.getElementById("tag-modal").classList.add("hidden");
-});
-
-async function deleteTag(id) {
-  if (selectedTagId === id) {
-    selectedTagId = null;
-    updateTagPickBtn();
-  }
-  if (activeTagFilter === id) {
-    activeTagFilter = null;
-  }
-  await DataStore.removeTag(id, isGuest, currentUser?.uid);
-  if (isGuest) {
-    todos = todos.map(t => t.tag_id === id ? { ...t, tag_id: null } : t);
-    await loadTags();
-    render();
-  }
-}
 
 // ==========================================
 // 9. АНИМАЦИЯ ПЛЕЙСХОЛДЕРА И SERVICE WORKER
@@ -1669,8 +1500,20 @@ animatePlaceholder();
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.3.0",
+  FALLBACK_VERSION: "1.4.0",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.4.0",
+      date: "24.12.2026",
+      title: "Полный рефакторинг тегов и модульная структура",
+      items: [
+        "Мультитеги на задачу (до 4 тегов), фильтр «Без тега» и быстрый ввод через #тег.",
+        "Новый дизайн тегов в стиле Linear / GitHub Labels и набор монохромных SVG-иконок вместо эмодзи.",
+        "Плавающий поповер с поиском и мгновенным созданием тегов прямо на месте.",
+        "Обновлённая модалка тега и строковый раздел «Теги» в Настройках с подсчётом задач.",
+        "Логика тегов и фильтрации вынесена в отдельные модули в папке js/."
+      ]
+    },
     {
       version: "1.3.0",
       date: "24.12.2026",
