@@ -289,10 +289,10 @@
                 </button>
               </div>
 
-              <!-- Активный фильтр по тегу на ПК -->
+              <!-- Активный фильтр по тегам на ПК -->
               <div class="desktop-active-tag-bar desktop-only hidden" id="desktop-active-tag-bar">
-                <span class="tag-pill" id="desktop-active-tag-pill"></span>
-                <button class="clear-tag-filter-btn" id="clear-tag-filter-btn" type="button">✕ Сбросить тег</button>
+                <div class="desktop-active-tag-pills" id="desktop-active-tag-pills"></div>
+                <button class="clear-tag-filter-btn" id="clear-tag-filter-btn" type="button">Сбросить</button>
               </div>
 
               <div class="stats">
@@ -306,12 +306,13 @@
               <div class="input-wrap">
                 <input type="text" id="todo-input" placeholder="Добавить новую задачу…" maxlength="200"/>
               </div>
-              <button class="tag-pick-btn" id="tag-pick-btn" title="Выбрать тег" type="button">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <button class="tag-pick-btn" id="tag-pick-btn" title="Выбрать теги (или напишите #тег в тексте)" type="button">
+                <svg class="tag-pick-icon" width="15" height="15" viewBox="0 0 16 16" fill="none">
                   <path d="M9 2H3a1 1 0 00-1 1v6l6 6 6-6-5-7z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                   <circle cx="5.5" cy="6.5" r="1" fill="currentColor"/>
                 </svg>
-                <span id="tag-pick-label">Тег</span>
+                <span class="tag-pick-dots" id="tag-pick-dots"></span>
+                <span id="tag-pick-label">Теги</span>
               </button>
               <button class="add-btn" id="add-btn" type="button" title="Добавить задачу">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -320,8 +321,6 @@
                 <span class="add-btn-text">Добавить</span>
               </button>
             </div>
-
-            <div id="tag-picker-dropdown" class="tag-picker-dropdown hidden"></div>
 
             <!-- Фильтры и теги в мобильной версии (на ПК они вынесены в боковую панель) -->
             <div class="filters mobile-only">
@@ -515,7 +514,7 @@
                       <div class="settings-row-info">
                         <div class="version-title-line">
                           <span class="settings-row-title">Версия приложения</span>
-                          <span class="version-pill" id="app-version-badge">v1.3.0</span>
+                          <span class="version-pill" id="app-version-badge">v1.4.0</span>
                           <button class="changelog-link-btn" id="open-changelog-btn" type="button">Что нового</button>
                         </div>
                         <span class="settings-row-desc" id="update-status-desc">Проверка обновлений выполняется автоматически</span>
@@ -656,34 +655,69 @@
 
   <!-- Модальное окно создания/редактирования тега -->
   <div class="modal-overlay hidden" id="tag-modal">
-    <div class="modal-card">
-      <h2 class="modal-title" id="tag-modal-title">Новый тег</h2>
-      <div class="field-group" style="margin-bottom:0">
-        <label>Название</label>
-        <input type="text" id="tag-name-input" placeholder="Например: Работа" maxlength="20"/>
+    <div class="modal-card tag-modal-card">
+      <div class="tag-modal-header">
+        <div>
+          <p class="eyebrow" id="tag-modal-eyebrow" style="margin-bottom:2px">Новый тег</p>
+          <h2 class="tag-modal-heading" id="tag-modal-title">Создать тег</h2>
+        </div>
+        <button class="modal-icon-close" id="tag-modal-close-x" type="button" title="Закрыть" aria-label="Закрыть">
+          <svg width="16" height="16" viewBox="0 0 15 15" fill="none">
+            <path d="M2.5 2.5l10 10M12.5 2.5l-10 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
       </div>
-      <div class="field-group" style="margin-bottom:0">
-        <label>Эмодзи</label>
-        <input type="text" id="tag-emoji-input" placeholder="💼" maxlength="2"/>
+
+      <div class="tag-preview-bar">
+        <span class="tag-preview-label">Превью</span>
+        <div id="tag-preview-slot"></div>
       </div>
+
+      <div class="field-group" style="margin-bottom:0">
+        <label for="tag-name-input">Название</label>
+        <input type="text" id="tag-name-input" placeholder="Например: Учёба, Работа, Проект" maxlength="24" autocomplete="off"/>
+        <p class="tag-field-error hidden" id="tag-name-error"></p>
+      </div>
+
+      <div class="field-group" style="margin-bottom:0">
+        <label>Иконка</label>
+        <div class="tag-icon-options" id="tag-icon-options"></div>
+      </div>
+
       <div class="field-group" style="margin-bottom:0">
         <label>Цвет</label>
-        <div class="color-options" id="color-options">
-          <button class="color-opt active" data-color="#4A90D9" style="background:#4A90D9" type="button"></button>
-          <button class="color-opt" data-color="#4CAF82" style="background:#4CAF82" type="button"></button>
-          <button class="color-opt" data-color="#9B59B6" style="background:#9B59B6" type="button"></button>
-          <button class="color-opt" data-color="#E8A838" style="background:#E8A838" type="button"></button>
-          <button class="color-opt" data-color="#F25F4C" style="background:#F25F4C" type="button"></button>
-          <button class="color-opt" data-color="#E91E8C" style="background:#E91E8C" type="button"></button>
-          <button class="color-opt" data-color="#00BCD4" style="background:#00BCD4" type="button"></button>
-          <button class="color-opt" data-color="#8BC34A" style="background:#8BC34A" type="button"></button>
+        <div class="color-options" id="color-options"></div>
+      </div>
+
+      <div class="tag-modal-footer">
+        <button class="settings-outline-btn danger hidden" id="tag-modal-delete-btn" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          </svg>
+          <span>Удалить</span>
+        </button>
+        <div class="tag-modal-footer-right">
+          <button class="settings-outline-btn" id="tag-cancel-btn" type="button">Отмена</button>
+          <button class="settings-accent-btn" id="tag-save-btn" type="button">Создать тег</button>
         </div>
       </div>
-      <div class="tag-preview" id="tag-preview">
-        <span class="tag-pill" id="tag-preview-pill">💼 Работа</span>
-      </div>
-      <button class="modal-close-btn" id="tag-save-btn" type="button">Сохранить</button>
-      <button class="modal-close-btn" id="tag-cancel-btn" style="background:transparent;color:var(--muted);border:1px solid var(--border);margin-top:8px" type="button">Отмена</button>
+    </div>
+  </div>
+
+  <!-- Плавающий поповер выбора и быстрого создания тегов -->
+  <div class="tag-popover hidden" id="tag-popover" role="dialog" aria-label="Выбор тегов">
+    <div class="tag-popover-search-wrap">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input type="text" id="tag-popover-search" placeholder="Найти или создать тег…" maxlength="24" autocomplete="off"/>
+      <span class="tag-popover-counter" id="tag-popover-counter">0 / 4</span>
+    </div>
+    <div class="tag-popover-list" id="tag-popover-list"></div>
+    <button class="tag-popover-create hidden" id="tag-popover-create" type="button"></button>
+    <div class="tag-popover-footer">
+      <button class="tag-popover-foot-btn" id="tag-popover-new-modal" type="button">+ Настроить новый</button>
+      <button class="tag-popover-foot-btn danger hidden" id="tag-popover-clear" type="button">Снять все</button>
     </div>
   </div>
 
@@ -715,7 +749,7 @@
           <p class="eyebrow" style="margin-bottom:4px">История версий</p>
           <h2 class="modal-title" style="text-align:left">Что нового</h2>
         </div>
-        <span class="version-pill" id="changelog-current-pill">v1.3.0</span>
+        <span class="version-pill" id="changelog-current-pill">v1.4.0</span>
       </div>
       <div class="changelog-list" id="changelog-list"></div>
       <button class="modal-close-btn" id="changelog-close-btn" type="button">Закрыть</button>
@@ -778,6 +812,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="firebase.js"></script>
+  <script src="js/tags.js"></script>
+  <script src="js/filters.js"></script>
+  <script src="js/tag-ui.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
