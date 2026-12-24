@@ -261,8 +261,9 @@
 
         <!-- Страница задач -->
         <div class="page" id="page-tasks">
-          <div class="app">
-            <header class="tasks-header">
+          <div class="app tasks-app">
+            <div class="tasks-top-fixed" id="tasks-top-fixed">
+              <header class="tasks-header">
               <div class="header-top">
                 <div>
                   <p class="eyebrow" id="tasks-eyebrow">Мои задачи</p>
@@ -322,6 +323,8 @@
               </button>
             </div>
 
+            </div>
+
             <!-- Фильтры и теги в мобильной версии (на ПК они вынесены в боковую панель) -->
             <div class="filters mobile-only">
               <button class="filter-btn" data-filter="all" type="button">Все</button>
@@ -330,11 +333,13 @@
             </div>
             <div class="tag-filters mobile-only" id="tag-filters"></div>
 
-            <ul id="todo-list"></ul>
+            <div class="tasks-scroll-area" id="tasks-scroll-area">
+              <ul id="todo-list"></ul>
 
-            <div class="footer-row">
-              <span id="footer-msg"></span>
-              <button class="clear-btn" id="clear-btn" disabled type="button">Очистить выполненные</button>
+              <div class="footer-row">
+                <span id="footer-msg"></span>
+                <button class="clear-btn" id="clear-btn" disabled type="button">Очистить выполненные</button>
+              </div>
             </div>
           </div>
         </div>
@@ -514,7 +519,7 @@
                       <div class="settings-row-info">
                         <div class="version-title-line">
                           <span class="settings-row-title">Версия приложения</span>
-                          <span class="version-pill" id="app-version-badge">v1.4.0</span>
+                          <span class="version-pill" id="app-version-badge">v1.5.0</span>
                           <button class="changelog-link-btn" id="open-changelog-btn" type="button">Что нового</button>
                         </div>
                         <span class="settings-row-desc" id="update-status-desc">Проверка обновлений выполняется автоматически</span>
@@ -749,7 +754,7 @@
           <p class="eyebrow" style="margin-bottom:4px">История версий</p>
           <h2 class="modal-title" style="text-align:left">Что нового</h2>
         </div>
-        <span class="version-pill" id="changelog-current-pill">v1.4.0</span>
+        <span class="version-pill" id="changelog-current-pill">v1.5.0</span>
       </div>
       <div class="changelog-list" id="changelog-list"></div>
       <button class="modal-close-btn" id="changelog-close-btn" type="button">Закрыть</button>
@@ -780,6 +785,18 @@
       </div>
       <button class="modal-close-btn" id="pwa-manage-close-btn" type="button">Понятно</button>
     </div>
+  </div>
+
+  <!-- Плашка отмены удаления задачи (Undo) -->
+  <div class="undo-toast hidden" id="undo-toast" role="status" aria-live="polite">
+    <span class="undo-toast-text" id="undo-toast-text">Задача удалена</span>
+    <button class="undo-toast-btn" id="undo-toast-btn" type="button">Отменить</button>
+    <button class="undo-toast-close" id="undo-toast-close" title="Закрыть" type="button" aria-label="Закрыть">
+      <svg width="13" height="13" viewBox="0 0 15 15" fill="none">
+        <path d="M2.5 2.5l10 10M12.5 2.5l-10 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <div class="undo-toast-progress" id="undo-toast-progress"></div>
   </div>
 
   <!-- Всплывающая плашка обновлений приложения -->
@@ -815,6 +832,7 @@
   <script src="js/tags.js"></script>
   <script src="js/filters.js"></script>
   <script src="js/tag-ui.js"></script>
+  <script src="js/tasks.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
