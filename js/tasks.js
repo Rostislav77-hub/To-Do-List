@@ -102,6 +102,7 @@ window.TaskUI = (() => {
   let ctx = null;
   const expandedNotes = new Set();
   const pendingDeleteIds = new Set();
+  const justCreatedIds = new Set();
 
   let editingTitleId = null;
   let editingNoteId = null;
@@ -110,7 +111,7 @@ window.TaskUI = (() => {
   const els = {};
 
   const ICONS = {
-    check: `<svg width="11" height="9" viewBox="0 0 11 9" fill="none"><path d="M1 4l3.5 3.5L10 1" stroke="#0f0e17" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    check: `<svg width="10" height="8" viewBox="0 0 11 9" fill="none"><path d="M1 4l3.5 3.5L10 1" stroke="#0f0e17" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     created: `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><circle cx="5.5" cy="5.5" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 3v2.5l1.5 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
     done: `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M1.5 6l3 3 5-5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     pin: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>`,
@@ -129,6 +130,12 @@ window.TaskUI = (() => {
     els.undoProgress = document.getElementById("undo-toast-progress");
     els.scrollArea = document.getElementById("tasks-scroll-area");
     els.topFixed = document.getElementById("tasks-top-fixed");
+  }
+
+  function markJustCreated(todoId) {
+    if (!todoId) return;
+    justCreatedIds.add(todoId);
+    setTimeout(() => justCreatedIds.delete(todoId), 900);
   }
 
   function getPendingDeleteIds() {
@@ -150,6 +157,7 @@ window.TaskUI = (() => {
   function resetState() {
     flushPendingDelete();
     expandedNotes.clear();
+    justCreatedIds.clear();
     editingTitleId = null;
     editingNoteId = null;
   }
@@ -168,7 +176,6 @@ window.TaskUI = (() => {
       els.undoText.textContent = `Удалено: «${shortTitle}»`;
     }
 
-    // Перезапускаем CSS-анимацию полосы прогресса
     if (els.undoProgress) {
       els.undoProgress.style.animation = "none";
       void els.undoProgress.offsetWidth;
@@ -199,7 +206,6 @@ window.TaskUI = (() => {
   }
 
   function requestSoftDelete(li, todo) {
-    // Если уже висело прошлое удаление — фиксируем его сразу
     if (activeUndo && activeUndo.id !== todo.id) {
       flushPendingDelete();
     }
@@ -240,9 +246,22 @@ window.TaskUI = (() => {
   // ==========================================
   // INLINE-РЕДАКТИРОВАНИЕ И ЗАМЕТКИ
   // ==========================================
+  function commitActiveNoteIfOpen() {
+    if (!editingNoteId) return;
+    const targetId = editingNoteId;
+    const todo = ctx?.getTodos().find((t) => t.id === targetId);
+    const area = document.querySelector(`.todo-item[data-id="${CSS.escape(targetId)}"] .todo-note-textarea`);
+    if (todo && area) {
+      saveNoteEdit(todo, area.value);
+    } else {
+      editingNoteId = null;
+      ctx?.onRequestRender();
+    }
+  }
+
   function startTitleEdit(todoId) {
     window.TagUI?.closePopover();
-    editingNoteId = null;
+    if (editingNoteId) commitActiveNoteIfOpen();
     editingTitleId = todoId;
     ctx?.onRequestRender();
 
@@ -267,6 +286,14 @@ window.TaskUI = (() => {
 
   function startNoteEdit(todoId) {
     window.TagUI?.closePopover();
+    // Повторное нажатие на иконку заметки закрывает и автосохраняет редактор
+    if (editingNoteId === todoId) {
+      commitActiveNoteIfOpen();
+      return;
+    }
+    if (editingNoteId && editingNoteId !== todoId) {
+      commitActiveNoteIfOpen();
+    }
     editingTitleId = null;
     editingNoteId = todoId;
     expandedNotes.add(todoId);
@@ -317,25 +344,10 @@ window.TaskUI = (() => {
   }
 
   // ==========================================
-  // РЕНДЕР КАРТОЧКИ ЗАДАЧИ
+  // РЕНДЕР И ТОЧЕЧНОЕ ОБНОВЛЕНИЕ КАРТОЧЕК (БЕЗ МЕРЦАНИЯ)
   // ==========================================
-  function createCard(todo, validIdSet) {
+  function buildTagsRowHtml(todo, validIdSet) {
     const tags = ctx.getTags();
-    const li = document.createElement("li");
-    const isEditingTitle = editingTitleId === todo.id;
-    const isEditingNote = editingNoteId === todo.id;
-    const hasNotes = Boolean(todo.notes && todo.notes.trim());
-    const isNoteExpanded = hasNotes && expandedNotes.has(todo.id);
-
-    li.className = [
-      "todo-item",
-      todo.done ? "done" : "",
-      todo.pinned ? "is-pinned" : "",
-      isEditingTitle || isEditingNote ? "is-editing" : ""
-    ].filter(Boolean).join(" ");
-    li.dataset.id = todo.id;
-
-    // Теги задачи
     const todoTagIds = window.TagService.getTodoTagIds(todo, validIdSet);
     const todoTags = todoTagIds.map((id) => tags.find((t) => t.id === id)).filter(Boolean);
 
@@ -349,7 +361,77 @@ window.TaskUI = (() => {
           ? `<button class="add-tag-to-item compact-plus" title="Добавить или изменить теги" type="button">+</button>`
           : "");
 
-    // Компактные даты с полной датой в tooltip
+    return {
+      html: `${pillsHtml}${addTagTriggerHtml}`,
+      signature: todoTags.map((t) => `${t.id}:${t.name}:${t.color}:${t.icon}`).join("|")
+    };
+  }
+
+  function bindTagRowHandlers(container, todoId) {
+    container.querySelectorAll(".item-tag-pill, .add-tag-to-item").forEach((trigger) => {
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        window.TagUI.openPopover({ mode: "todo", todoId, anchorEl: trigger });
+      });
+    });
+  }
+
+  function computeCardKeys(todo, validIdSet) {
+    const { html: tagsRowHtml, signature: tagsSig } = buildTagsRowHtml(todo, validIdSet);
+    const isEditingTitle = editingTitleId === todo.id;
+    const isEditingNote = editingNoteId === todo.id;
+    const hasNotes = Boolean(todo.notes && todo.notes.trim());
+    const isNoteExpanded = hasNotes && expandedNotes.has(todo.id);
+
+    const bodyKey = JSON.stringify([
+      todo.text,
+      todo.done,
+      todo.done_at,
+      todo.pinned,
+      todo.notes || "",
+      todo.created_at,
+      isEditingTitle,
+      isEditingNote,
+      isNoteExpanded
+    ]);
+
+    return {
+      tagsRowHtml,
+      tagsSig,
+      bodyKey,
+      fullKey: `${bodyKey}::${tagsSig}`
+    };
+  }
+
+  function createCard(todo, validIdSet, keys = null) {
+    const k = keys || computeCardKeys(todo, validIdSet);
+    const li = document.createElement("li");
+    const isEditingTitle = editingTitleId === todo.id;
+    const isEditingNote = editingNoteId === todo.id;
+    const hasNotes = Boolean(todo.notes && todo.notes.trim());
+    const isNoteExpanded = hasNotes && expandedNotes.has(todo.id);
+    const isNew = justCreatedIds.has(todo.id);
+
+    if (isNew) {
+      justCreatedIds.delete(todo.id);
+    }
+
+    li.className = [
+      "todo-item",
+      todo.done ? "done" : "",
+      todo.pinned ? "is-pinned" : "",
+      isEditingTitle || isEditingNote ? "is-editing" : "",
+      isNew ? "is-new" : ""
+    ].filter(Boolean).join(" ");
+    li.dataset.id = todo.id;
+    li._bodyKey = k.bodyKey;
+    li._tagsSig = k.tagsSig;
+    li._fullKey = k.fullKey;
+
+    if (isNew) {
+      li.addEventListener("animationend", () => li.classList.remove("is-new"), { once: true });
+    }
+
     const createdShort = window.TaskService.formatCompactDate(todo.created_at);
     const createdFull = window.TaskService.formatFullDate(todo.created_at);
     const doneDateHtml = todo.done_at
@@ -360,7 +442,6 @@ window.TaskUI = (() => {
       ? `<button class="todo-note-badge ${isNoteExpanded ? "open" : ""}" type="button" title="${isNoteExpanded ? "Свернуть заметку" : "Показать заметку"}">${ICONS.noteMini}<span>Заметка</span></button>`
       : "";
 
-    // Заголовок или inline-редактор
     const titleBlockHtml = isEditingTitle
       ? `
         <div class="todo-inline-edit">
@@ -378,14 +459,13 @@ window.TaskUI = (() => {
         </div>
       `;
 
-    // Блок заметки (редактор или просмотр)
     let noteBlockHtml = "";
     if (isEditingNote) {
       noteBlockHtml = `
         <div class="todo-note-editor">
           <textarea class="todo-note-textarea" placeholder="Добавьте детали, подпункты или ссылки…" maxlength="1500">${window.TagService.escapeHtml(todo.notes || "")}</textarea>
           <div class="todo-note-editor-bar">
-            <span class="todo-note-hint desktop-only">Ctrl + Enter — сохранить</span>
+            <span class="todo-note-hint desktop-only">Ctrl + Enter — сохранить · клик мимо — автосохранение</span>
             <div class="todo-note-editor-btns">
               <button class="todo-note-cancel" type="button">Отмена</button>
               <button class="todo-note-save" type="button">Сохранить</button>
@@ -411,8 +491,7 @@ window.TaskUI = (() => {
         ${noteBlockHtml}
         <div class="todo-bottom-row">
           <div class="todo-tags-row">
-            ${pillsHtml}
-            ${addTagTriggerHtml}
+            ${k.tagsRowHtml}
           </div>
           <div class="todo-meta">
             ${noteBadgeHtml}
@@ -425,7 +504,7 @@ window.TaskUI = (() => {
         <button class="todo-act-btn pin-btn ${todo.pinned ? "active" : ""}" title="${todo.pinned ? "Открепить" : "Закрепить наверху"}" type="button">
           ${ICONS.pin}
         </button>
-        <button class="todo-act-btn note-btn ${hasNotes ? "has-note" : ""}" title="${hasNotes ? "Редактировать заметку" : "Добавить заметку"}" type="button">
+        <button class="todo-act-btn note-btn ${hasNotes ? "has-note" : ""} ${isEditingNote ? "is-open" : ""}" title="${isEditingNote ? "Сохранить и закрыть заметку" : (hasNotes ? "Редактировать заметку" : "Добавить заметку")}" type="button">
           ${ICONS.note}
         </button>
         <button class="todo-act-btn edit-btn" title="Редактировать задачу" type="button">
@@ -437,14 +516,15 @@ window.TaskUI = (() => {
       </div>
     `;
 
-    // Основные обработчики
     li.querySelector(".check-btn").addEventListener("click", () => ctx.onToggleDone(todo));
     li.querySelector(".pin-btn").addEventListener("click", () => ctx.onTogglePin(todo));
-    li.querySelector(".note-btn").addEventListener("click", () => startNoteEdit(todo.id));
+    li.querySelector(".note-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      startNoteEdit(todo.id);
+    });
     li.querySelector(".edit-btn").addEventListener("click", () => startTitleEdit(todo.id));
     li.querySelector(".del-btn").addEventListener("click", () => requestSoftDelete(li, todo));
 
-    // Двойной клик по тексту для быстрого редактирования
     const textEl = li.querySelector(".todo-text");
     if (textEl) {
       textEl.addEventListener("dblclick", (e) => {
@@ -453,11 +533,9 @@ window.TaskUI = (() => {
       });
     }
 
-    // Бейдж заметки и кнопка редактирования внутри заметки
     li.querySelector(".todo-note-badge")?.addEventListener("click", () => toggleNoteExpand(todo));
     li.querySelector(".todo-note-edit-inline")?.addEventListener("click", () => startNoteEdit(todo.id));
 
-    // Обработчики inline-редактора заголовка
     if (isEditingTitle) {
       const inputEl = li.querySelector(".todo-inline-input");
       let committed = false;
@@ -495,7 +573,6 @@ window.TaskUI = (() => {
       inputEl.addEventListener("blur", () => finish(true));
     }
 
-    // Обработчики редактора заметки
     if (isEditingNote) {
       const area = li.querySelector(".todo-note-textarea");
       area.addEventListener("input", () => autoResizeTextarea(area));
@@ -518,15 +595,76 @@ window.TaskUI = (() => {
       });
     }
 
-    // Теги задачи
-    li.querySelectorAll(".item-tag-pill, .add-tag-to-item").forEach((trigger) => {
-      trigger.addEventListener("click", (e) => {
-        e.stopPropagation();
-        window.TagUI.openPopover({ mode: "todo", todoId: todo.id, anchorEl: trigger });
-      });
-    });
+    const tagsRow = li.querySelector(".todo-tags-row");
+    if (tagsRow) {
+      bindTagRowHandlers(tagsRow, todo.id);
+    }
 
     return li;
+  }
+
+  // Точечная синхронизация DOM-списка: не трогает неизменившиеся карточки,
+  // а при смене тегов обновляет только .todo-tags-row внутри нужной карточки
+  function syncList(listEl, shownTodos, validIdSet, loadMoreNode = null) {
+    listEl.classList.remove("is-empty");
+
+    // Убираем служебные узлы (.empty, .load-more-item) и собираем карту существующих карточек
+    const existingMap = new Map();
+    Array.from(listEl.children).forEach((child) => {
+      if (child.classList.contains("todo-item") && child.dataset.id) {
+        existingMap.set(child.dataset.id, child);
+      } else {
+        child.remove();
+      }
+    });
+
+    const desiredNodes = shownTodos.map((todo) => {
+      const keys = computeCardKeys(todo, validIdSet);
+      const existing = existingMap.get(todo.id);
+
+      if (existing) {
+        existingMap.delete(todo.id);
+
+        // Полностью совпадает — оставляем DOM-узел нетронутым
+        if (existing._fullKey === keys.fullKey) {
+          return existing;
+        }
+
+        // Изменились ТОЛЬКО теги — обновляем .todo-tags-row точечно на месте
+        if (existing._bodyKey === keys.bodyKey && existing._tagsSig !== keys.tagsSig) {
+          const tagsRow = existing.querySelector(".todo-tags-row");
+          if (tagsRow) {
+            tagsRow.innerHTML = keys.tagsRowHtml;
+            bindTagRowHandlers(tagsRow, todo.id);
+            existing._tagsSig = keys.tagsSig;
+            existing._fullKey = keys.fullKey;
+            return existing;
+          }
+        }
+
+        // Иначе создаём обновлённую карточку и аккуратно заменяем только её
+        const fresh = createCard(todo, validIdSet, keys);
+        existing.replaceWith(fresh);
+        return fresh;
+      }
+
+      return createCard(todo, validIdSet, keys);
+    });
+
+    // Удаляем ушедшие из видимого списка карточки
+    existingMap.forEach((staleNode) => staleNode.remove());
+
+    // Выравниваем порядок узлов без лишних перемещений
+    desiredNodes.forEach((node, index) => {
+      const currentAtPos = listEl.children[index];
+      if (currentAtPos !== node) {
+        listEl.insertBefore(node, currentAtPos || null);
+      }
+    });
+
+    if (loadMoreNode) {
+      listEl.appendChild(loadMoreNode);
+    }
   }
 
   function syncScrollShadow() {
@@ -542,12 +680,30 @@ window.TaskUI = (() => {
     els.undoClose?.addEventListener("click", flushPendingDelete);
     els.scrollArea?.addEventListener("scroll", syncScrollShadow, { passive: true });
 
+    // Закрытие редактора заметки по клику вне его области (с автосохранением)
+    document.addEventListener("pointerdown", (e) => {
+      if (!editingNoteId) return;
+      const activeCard = document.querySelector(`.todo-item[data-id="${CSS.escape(editingNoteId)}"]`);
+      if (!activeCard) {
+        editingNoteId = null;
+        return;
+      }
+      const editorEl = activeCard.querySelector(".todo-note-editor");
+      const noteBtn = activeCard.querySelector(".note-btn");
+      if (editorEl?.contains(e.target) || noteBtn?.contains(e.target)) {
+        return;
+      }
+      commitActiveNoteIfOpen();
+    });
+
     window.addEventListener("pagehide", flushPendingDelete);
   }
 
   return {
     init,
     createCard,
+    syncList,
+    markJustCreated,
     getPendingDeleteIds,
     isEditing,
     cancelActiveEdit,

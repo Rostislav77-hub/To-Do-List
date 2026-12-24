@@ -47,9 +47,11 @@ window.TagUI = (() => {
     els.popoverClearBtn = document.getElementById("tag-popover-clear");
     els.popoverManageBtn = document.getElementById("tag-popover-new-modal");
 
+    els.composer = document.getElementById("task-composer");
+    els.todoInput = document.getElementById("todo-input");
     els.pickBtn = document.getElementById("tag-pick-btn");
-    els.pickDots = document.getElementById("tag-pick-dots");
-    els.pickLabel = document.getElementById("tag-pick-label");
+    els.composerTagsChips = document.getElementById("composer-tags-chips");
+    els.hashtagSuggest = document.getElementById("hashtag-suggest");
 
     els.sidebarList = document.getElementById("sidebar-tags-list");
     els.mobileFilters = document.getElementById("tag-filters");
@@ -216,9 +218,28 @@ window.TagUI = (() => {
     return [];
   }
 
+  function resolvePopoverAnchor() {
+    if (popoverState.anchorEl && popoverState.anchorEl.isConnected) {
+      return popoverState.anchorEl;
+    }
+    if (popoverState.mode === "composer" && els.pickBtn?.isConnected) {
+      popoverState.anchorEl = els.pickBtn;
+      return els.pickBtn;
+    }
+    if (popoverState.mode === "todo" && popoverState.todoId) {
+      const card = document.querySelector(`.todo-item[data-id="${CSS.escape(popoverState.todoId)}"]`);
+      const fallback = card?.querySelector(".add-tag-to-item, .item-tag-pill, .todo-tags-row");
+      if (fallback) {
+        popoverState.anchorEl = fallback;
+        return fallback;
+      }
+    }
+    return null;
+  }
+
   function positionPopover() {
     const pop = els.popover;
-    const anchor = popoverState.anchorEl;
+    const anchor = resolvePopoverAnchor();
     if (!pop || !anchor || !popoverState.open) return;
 
     const rect = anchor.getBoundingClientRect();
@@ -365,7 +386,7 @@ window.TagUI = (() => {
     }
 
     if (popoverState.mode === "composer") {
-      ctx.setComposerTagIds(next);
+      ctx.setComposerTagIds(next, true);
     } else if (popoverState.mode === "todo" && popoverState.todoId) {
       await ctx.onUpdateTodoTags(popoverState.todoId, next);
     }
@@ -396,7 +417,7 @@ window.TagUI = (() => {
       if (current.length < window.TagService.MAX_TAGS_PER_TODO && !current.includes(created.id)) {
         const next = [...current, created.id];
         if (popoverState.mode === "composer") {
-          ctx.setComposerTagIds(next);
+          ctx.setComposerTagIds(next, true);
         } else if (popoverState.mode === "todo" && popoverState.todoId) {
           await ctx.onUpdateTodoTags(popoverState.todoId, next);
         }
@@ -406,37 +427,229 @@ window.TagUI = (() => {
   }
 
   // ==========================================
-  // РЕНДЕР КНОПКИ ТЕГОВ В СТРОКЕ ВВОДА
+  // КОМПОЗЕР: ЧИПЫ ТЕГОВ И #ХЭШТЕГ-АВТОКОМПЛИТ
   // ==========================================
+  let suggestState = {
+    open: false,
+    token: "",
+    startIdx: -1,
+    endIdx: -1,
+    items: [],
+    activeIndex: 0,
+    userNavigated: false
+  };
+
   function renderComposerButton() {
-    if (!els.pickBtn || !els.pickLabel) return;
     const tags = ctx.getTags();
     const selectedIds = ctx.getComposerTagIds().filter((id) => tags.some((t) => t.id === id));
     const selectedTags = selectedIds.map((id) => tags.find((t) => t.id === id)).filter(Boolean);
 
-    if (selectedTags.length === 0) {
-      els.pickBtn.classList.remove("has-tag");
-      els.pickBtn.style.removeProperty("--tag-c");
-      if (els.pickDots) els.pickDots.innerHTML = "";
-      els.pickLabel.textContent = "Теги";
+    if (els.pickBtn) {
+      els.pickBtn.classList.toggle("has-tag", selectedTags.length > 0);
+      els.pickBtn.classList.toggle("hidden", selectedTags.length >= window.TagService.MAX_TAGS_PER_TODO);
+    }
+
+    if (els.composerTagsChips) {
+      if (selectedTags.length === 0) {
+        els.composerTagsChips.innerHTML = "";
+      } else {
+        els.composerTagsChips.innerHTML = selectedTags
+          .map((t) => window.TagService.renderPill(t, { removable: true, extraClass: "composer-tag-chip" }))
+          .join("");
+
+        els.composerTagsChips.querySelectorAll("[data-remove-tag]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const idToRemove = btn.dataset.removeTag;
+            const next = ctx.getComposerTagIds().filter((id) => id !== idToRemove);
+            ctx.setComposerTagIds(next, true);
+            els.todoInput?.focus();
+          });
+        });
+      }
+    }
+  }
+
+  function closeHashtagSuggest() {
+    if (!suggestState.open) return;
+    suggestState.open = false;
+    suggestState.items = [];
+    suggestState.activeIndex = 0;
+    suggestState.userNavigated = false;
+    els.hashtagSuggest?.classList.add("hidden");
+  }
+
+  function isHashtagSuggestOpen() {
+    return suggestState.open;
+  }
+
+  function renderHashtagSuggest() {
+    const box = els.hashtagSuggest;
+    if (!box) return;
+    if (!suggestState.open || suggestState.items.length === 0) {
+      box.classList.add("hidden");
       return;
     }
 
-    els.pickBtn.classList.add("has-tag");
-    els.pickBtn.style.setProperty("--tag-c", selectedTags[0].color);
+    const selectedIds = ctx.getComposerTagIds();
+    box.innerHTML = suggestState.items.map((item, idx) => {
+      const isActive = idx === suggestState.activeIndex;
+      if (item.kind === "create") {
+        return `
+          <button class="hashtag-suggest-item is-create ${isActive ? "active" : ""}" data-suggest-idx="${idx}" type="button" role="option" aria-selected="${isActive}">
+            <span class="hashtag-suggest-left">
+              <span class="tag-dot" style="background:${item.color}"></span>
+              <span>Создать тег <strong>«${window.TagService.escapeHtml(item.name)}»</strong></span>
+            </span>
+            <span class="hashtag-suggest-kbd">Enter</span>
+          </button>
+        `;
+      }
+      const already = selectedIds.includes(item.tag.id);
+      return `
+        <button class="hashtag-suggest-item ${isActive ? "active" : ""} ${already ? "is-attached" : ""}" data-suggest-idx="${idx}" type="button" role="option" aria-selected="${isActive}">
+          <span class="hashtag-suggest-left">
+            ${window.TagService.renderMarker(item.tag, 13)}
+            <span>${window.TagService.escapeHtml(item.tag.name)}</span>
+          </span>
+          ${already ? '<span class="hashtag-suggest-badge">добавлен</span>' : '<span class="hashtag-suggest-kbd">Tab</span>'}
+        </button>
+      `;
+    }).join("");
 
-    if (els.pickDots) {
-      els.pickDots.innerHTML = selectedTags
-        .slice(0, 3)
-        .map((t) => `<span class="tag-pick-mini-dot" style="background:${t.color}"></span>`)
-        .join("");
+    box.classList.remove("hidden");
+  }
+
+  function updateHashtagSuggest() {
+    const inputEl = els.todoInput;
+    if (!inputEl) return;
+
+    const val = inputEl.value;
+    const caret = inputEl.selectionStart ?? val.length;
+    const beforeCaret = val.slice(0, caret);
+    const match = beforeCaret.match(/(^|\s)#([^\s#]{0,24})$/);
+
+    if (!match) {
+      closeHashtagSuggest();
+      return;
     }
 
-    if (selectedTags.length === 1) {
-      els.pickLabel.textContent = selectedTags[0].name;
-    } else {
-      els.pickLabel.textContent = `${selectedTags.length} тега`;
+    const token = match[2];
+    const tokenLower = token.toLowerCase();
+    const startIdx = caret - token.length - 1; // позиция '#'
+    const tags = ctx.getTags();
+    const matched = tokenLower
+      ? tags.filter((t) => t.name.toLowerCase().includes(tokenLower))
+      : tags.slice(0, 8);
+
+    const items = matched.slice(0, 6).map((tag) => ({ kind: "tag", tag }));
+    const exactExists = tokenLower && tags.some((t) => t.name.toLowerCase() === tokenLower);
+    if (token.trim() && !exactExists) {
+      items.push({
+        kind: "create",
+        name: token.trim(),
+        color: window.TagService.pickNextColor(tags)
+      });
     }
+
+    if (items.length === 0) {
+      closeHashtagSuggest();
+      return;
+    }
+
+    suggestState = {
+      open: true,
+      token,
+      startIdx,
+      endIdx: caret,
+      items,
+      activeIndex: 0,
+      userNavigated: false
+    };
+    renderHashtagSuggest();
+  }
+
+  async function applyHashtagSuggestion(index) {
+    const item = suggestState.items[index];
+    const inputEl = els.todoInput;
+    if (!item || !inputEl) return;
+
+    let tagId = null;
+    if (item.kind === "tag") {
+      tagId = item.tag.id;
+    } else if (item.kind === "create") {
+      const created = await ctx.onSaveTag({ name: item.name, color: item.color, icon: "dot" }, null);
+      tagId = created?.id || null;
+    }
+
+    if (tagId) {
+      const current = ctx.getComposerTagIds();
+      if (!current.includes(tagId) && current.length < window.TagService.MAX_TAGS_PER_TODO) {
+        ctx.setComposerTagIds([...current, tagId], true);
+      }
+    }
+
+    // Удаляем #token из текста и оставляем курсор на месте
+    const val = inputEl.value;
+    const before = val.slice(0, suggestState.startIdx);
+    const after = val.slice(suggestState.endIdx);
+    const joined = (before + after).replace(/\s{2,}/g, " ");
+    const nextCaret = Math.min(before.length, joined.length);
+    inputEl.value = joined.trimStart();
+    const adjustedCaret = Math.max(0, nextCaret - (joined.length - inputEl.value.length));
+    inputEl.setSelectionRange(adjustedCaret, adjustedCaret);
+    inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+
+    closeHashtagSuggest();
+    inputEl.focus();
+  }
+
+  function handleComposerKeydown(e) {
+    if (!suggestState.open) return false;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      suggestState.activeIndex = (suggestState.activeIndex + 1) % suggestState.items.length;
+      suggestState.userNavigated = true;
+      renderHashtagSuggest();
+      return true;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      suggestState.activeIndex = (suggestState.activeIndex - 1 + suggestState.items.length) % suggestState.items.length;
+      suggestState.userNavigated = true;
+      renderHashtagSuggest();
+      return true;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeHashtagSuggest();
+      return true;
+    }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      applyHashtagSuggestion(suggestState.activeIndex);
+      return true;
+    }
+    if (e.key === "Enter") {
+      const activeItem = suggestState.items[suggestState.activeIndex];
+      const exactMatchTag =
+        !suggestState.userNavigated &&
+        activeItem?.kind === "tag" &&
+        activeItem.tag.name.toLowerCase() === suggestState.token.toLowerCase();
+
+      // Если пользователь полностью дописал существующий #тег и нажал Enter — даём сразу отправить задачу
+      if (exactMatchTag) {
+        closeHashtagSuggest();
+        return false;
+      }
+
+      e.preventDefault();
+      applyHashtagSuggestion(suggestState.activeIndex);
+      return true;
+    }
+    return false;
   }
 
   // ==========================================
@@ -723,7 +936,18 @@ window.TagUI = (() => {
     // Кнопка выбора тегов в строке ввода
     els.pickBtn?.addEventListener("click", (e) => {
       e.stopPropagation();
+      closeHashtagSuggest();
       openPopover({ mode: "composer", anchorEl: els.pickBtn });
+    });
+
+    // Подсказка по # при вводе задачи
+    els.todoInput?.addEventListener("input", () => updateHashtagSuggest());
+    els.todoInput?.addEventListener("click", () => updateHashtagSuggest());
+    els.hashtagSuggest?.addEventListener("pointerdown", (e) => {
+      const btn = e.target.closest("[data-suggest-idx]");
+      if (!btn) return;
+      e.preventDefault();
+      applyHashtagSuggestion(Number(btn.dataset.suggestIdx));
     });
 
     // События внутри плавающего поповера
@@ -758,7 +982,7 @@ window.TagUI = (() => {
 
     els.popoverClearBtn?.addEventListener("click", async () => {
       if (popoverState.mode === "composer") {
-        ctx.setComposerTagIds([]);
+        ctx.setComposerTagIds([], true);
       } else if (popoverState.mode === "todo" && popoverState.todoId) {
         await ctx.onUpdateTodoTags(popoverState.todoId, []);
       }
@@ -771,6 +995,9 @@ window.TagUI = (() => {
     });
 
     document.addEventListener("click", (e) => {
+      if (suggestState.open && !els.composer?.contains(e.target)) {
+        closeHashtagSuggest();
+      }
       if (!popoverState.open) return;
       if (els.popover?.contains(e.target)) return;
       if (popoverState.anchorEl?.contains(e.target)) return;
@@ -845,6 +1072,9 @@ window.TagUI = (() => {
     closeModal,
     openPopover,
     closePopover,
+    closeHashtagSuggest,
+    isHashtagSuggestOpen,
+    handleComposerKeydown,
     refreshPopover: renderPopoverContents,
     renderComposerButton,
     renderFilters,
