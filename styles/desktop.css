@@ -697,7 +697,7 @@ body.device-desktop .tasks-top-fixed.is-scrolled {
   box-shadow: 0 10px 20px -16px rgba(0, 0, 0, 0.65);
 }
 
-body.device-desktop .tasks-top-fixed .input-row {
+body.device-desktop .tasks-top-fixed .task-composer {
   margin-bottom: 0;
 }
 
@@ -795,36 +795,53 @@ body.device-desktop .stat {
   font-size: 0.8rem;
 }
 
-body.device-desktop .input-row {
-  margin-bottom: 22px;
-}
-
 body.device-desktop .todo-item {
-  padding: 15px 18px;
-  border-radius: 15px;
-}
-
-body.device-desktop .todo-item:hover {
-  background: var(--surface-hover);
+  padding: 13px 17px;
 }
 
 body.device-desktop .todo-bottom-row {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
-/* На ПК панель действий карточки появляется плавно при наведении */
+/* На ПК панель действий вынесена поверх правого края — текст занимает 100% ширины карточки */
 body.device-desktop .todo-actions {
+  position: absolute;
+  top: 9px;
+  right: 11px;
+  z-index: 4;
   opacity: 0;
-  transition: opacity 0.16s ease;
+  pointer-events: none;
+  padding: 2px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 94%, var(--bg));
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  transform: translateY(-2px);
+}
+
+body.device-desktop .todo-act-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
 }
 
 body.device-desktop .todo-item:hover .todo-actions,
-body.device-desktop .todo-item:focus-within .todo-actions,
-body.device-desktop .todo-item.is-editing .todo-actions {
+body.device-desktop .todo-item:focus-within .todo-actions {
   opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+/* При inline-редактировании заголовка скрываем плавающую капсулу, чтобы не перекрывать ✓ и × */
+body.device-desktop .todo-item.is-editing .todo-actions {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Плашка Undo снизу по центру рабочей области */

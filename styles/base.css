@@ -394,8 +394,7 @@ input.error {
   background: var(--border);
 }
 
-.btn-primary,
-.add-btn {
+.btn-primary {
   width: 100%;
   background: linear-gradient(135deg, var(--accent), var(--accent2));
   border: none;
@@ -410,28 +409,12 @@ input.error {
   margin-bottom: 16px;
 }
 
-.add-btn {
-  width: auto;
-  padding: 0 20px;
-  height: 46px;
-  border-radius: 14px;
-  margin-bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.btn-primary:hover,
-.add-btn:hover {
+.btn-primary:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 24px -8px var(--accent);
 }
 
-.btn-primary:active,
-.add-btn:active {
+.btn-primary:active {
   transform: translateY(1px);
   box-shadow: 0 4px 12px -6px var(--accent);
 }
@@ -517,44 +500,385 @@ header h1 span {
   font-weight: 600;
 }
 
-.input-row {
-  display: flex;
-  gap: 10px;
+/* =========================================
+   РАСКРЫВАЮЩИЙСЯ КОМПОЗЕР (СТИЛЬ TODOIST) И #-ПОДСКАЗКИ
+   ========================================= */
+
+.task-composer {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
   margin-bottom: 18px;
-  align-items: stretch;
+  cursor: text;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
-.input-wrap {
+.task-composer:hover {
+  border-color: #464463;
+}
+
+.task-composer.is-expanded {
+  border-color: rgba(232, 168, 56, 0.56);
+  box-shadow: 0 8px 28px -14px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(232, 168, 56, 0.09);
+}
+
+.task-composer.error {
+  border-color: var(--accent2);
+  box-shadow: 0 0 0 3px rgba(242, 95, 76, 0.16);
+  animation: composerShake 0.34s ease;
+}
+
+@keyframes composerShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.composer-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  transition: padding 0.18s ease;
+}
+
+.task-composer.is-expanded .composer-main {
+  padding: 13px 15px 10px;
+}
+
+.composer-plus-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+  margin-top: 4px;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.task-composer.is-expanded .composer-plus-icon {
+  display: none;
+}
+
+.composer-input-wrap {
+  position: relative;
   flex: 1;
   min-width: 0;
+  display: flex;
 }
+
+.composer-placeholder {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  user-select: none;
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.94rem;
+  line-height: 1.48;
+  color: var(--muted);
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.17s ease, transform 0.17s ease;
+}
+
+.composer-placeholder.is-prompt {
+  opacity: 0.42;
+}
+
+.composer-placeholder.is-fading {
+  opacity: 0;
+  transform: translateY(-2px);
+}
+
+.composer-placeholder.is-hidden {
+  opacity: 0;
+  transition: opacity 0.08s ease;
+}
+
+.composer-input {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 24px;
+  max-height: 112px;
+  resize: none;
+  border: none !important;
+  outline: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.94rem;
+  line-height: 1.48;
+  padding: 0 !important;
+  overflow-y: hidden;
+}
+
+.composer-idle-hint {
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 2px 8px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  opacity: 0.85;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease, opacity 0.16s ease;
+}
+
+.composer-idle-hint:hover {
+  opacity: 1;
+  color: var(--accent);
+  border-color: rgba(232, 168, 56, 0.5);
+  background: rgba(232, 168, 56, 0.1);
+}
+
+.task-composer.is-expanded .composer-idle-hint {
+  display: none;
+}
+
+/* Нижняя панель композера (раскрывается при клике) */
+.composer-footer {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 9px 12px 10px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 68%, transparent);
+  background: color-mix(in srgb, var(--bg) 42%, var(--surface));
+  border-radius: 0 0 13px 13px;
+}
+
+.task-composer.is-expanded .composer-footer {
+  display: flex;
+  animation: composerBarIn 0.16s ease;
+}
+
+@keyframes composerBarIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.composer-footer-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.composer-tags-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.composer-tags-chips:empty {
+  display: none;
+}
+
+.composer-tag-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.composer-tag-btn:hover {
+  color: var(--text);
+  border-color: #525070;
+  background: var(--bg);
+}
+
+.composer-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+
+.composer-cancel-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.composer-cancel-btn:hover {
+  color: var(--text);
+  border-color: #525070;
+  background: var(--bg);
+}
+
+.composer-submit-btn {
+  height: 32px;
+  padding: 0 15px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.2s ease, transform 0.14s ease;
+}
+
+.composer-submit-btn.has-value {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0f0e17;
+  box-shadow: 0 2px 10px -2px rgba(232, 168, 56, 0.32);
+}
+
+.composer-submit-btn.has-value:hover {
+  background: #f2b749;
+  border-color: #f6c466;
+  box-shadow: 0 0 18px rgba(232, 168, 56, 0.48), 0 4px 12px -2px rgba(232, 168, 56, 0.36);
+  transform: translateY(-1px);
+}
+
+.composer-submit-btn.has-value:active {
+  transform: translateY(0) scale(0.96);
+  box-shadow: 0 2px 8px -2px rgba(232, 168, 56, 0.35);
+}
+
+.composer-submit-btn:active {
+  transform: scale(0.96);
+}
+
+/* Живые #-подсказки тегов под композером */
+.hashtag-suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 220;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 5px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: popoverFade 0.13s ease;
+}
+
+.hashtag-suggest-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.83rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.hashtag-suggest-item:hover,
+.hashtag-suggest-item.active {
+  background: var(--bg);
+}
+
+.hashtag-suggest-item.is-create strong {
+  color: var(--accent);
+}
+
+.hashtag-suggest-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.hashtag-suggest-kbd {
+  font-size: 0.69rem;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+  opacity: 0.8;
+}
+
+.hashtag-suggest-badge {
+  font-size: 0.7rem;
+  color: var(--green);
+}
+
+/* =========================================
+   СПИСОК ЗАДАЧ (ЛЁГКИЕ ОТДЕЛЬНЫЕ КАРТОЧКИ)
+   ========================================= */
 
 #todo-list {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .todo-item {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 13px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 76%, transparent);
   border-radius: 14px;
-  padding: 14px 16px;
-  transition: border-color 0.25s ease, opacity 0.25s ease, background-color 0.25s ease, transform 0.2s ease;
-  animation: slideIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-.todo-item:has(.item-tag-dropdown) {
-  z-index: 40;
+  padding: 13px 16px;
+  transition: background-color 0.16s ease, border-color 0.16s ease, opacity 0.2s ease;
 }
 
 .todo-item:hover {
-  border-color: #464463;
+  background: var(--surface-hover);
+  border-color: color-mix(in srgb, var(--border) 100%, #5e5c82 22%);
 }
 
 .todo-item.done {
@@ -562,10 +886,15 @@ header h1 span {
   opacity: 0.7;
 }
 
+/* Анимация появления проигрывается ТОЛЬКО на свежедобавленных задачах */
+.todo-item.is-new {
+  animation: slideIn 0.24s cubic-bezier(0.2, 0.85, 0.3, 1) both;
+}
+
 @keyframes slideIn {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.98);
+    transform: translateY(-6px) scale(0.99);
   }
   to {
     opacity: 1;
@@ -576,27 +905,24 @@ header h1 span {
 @keyframes smoothRemove {
   0% {
     opacity: 1;
-    transform: scale(1);
-    max-height: 140px;
-    margin-bottom: 10px;
-    padding-top: 14px;
-    padding-bottom: 14px;
+    max-height: 180px;
+    padding-top: 13px;
+    padding-bottom: 13px;
     border-width: 1px;
   }
-  40% {
+  45% {
     opacity: 0;
-    transform: scale(0.95);
-    max-height: 140px;
-    margin-bottom: 10px;
-    padding-top: 14px;
-    padding-bottom: 14px;
+    transform: translateX(6px);
+    max-height: 180px;
+    padding-top: 13px;
+    padding-bottom: 13px;
     border-width: 1px;
   }
   100% {
     opacity: 0;
-    transform: scale(0.9);
+    transform: translateX(10px);
     max-height: 0;
-    margin-bottom: 0;
+    margin-top: -8px;
     padding-top: 0;
     padding-bottom: 0;
     border-width: 0;
@@ -605,31 +931,32 @@ header h1 span {
 }
 
 .todo-item.removing {
-  animation: smoothRemove 0.38s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: smoothRemove 0.32s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .check-btn {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   margin-top: 2px;
   border-radius: 50%;
-  border: 2px solid var(--border);
+  border: 1.75px solid color-mix(in srgb, var(--muted) 55%, var(--border));
   background: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  transition: border-color 0.2s, background 0.2s, transform 0.15s;
+  transition: border-color 0.18s, background 0.18s, transform 0.14s, box-shadow 0.18s;
 }
 
 .check-btn:hover {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(232, 168, 56, 0.12);
 }
 
 .check-btn:active {
-  transform: scale(0.9);
+  transform: scale(0.88);
 }
 
 .todo-item.done .check-btn {
@@ -649,15 +976,16 @@ header h1 span {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
 }
 
 .todo-text {
-  font-size: 0.94rem;
-  line-height: 1.45;
+  font-size: 0.93rem;
+  font-weight: 450;
+  line-height: 1.44;
   word-break: break-word;
-  transition: color 0.2s;
+  transition: color 0.18s;
 }
 
 .todo-item.done .todo-text {
@@ -665,46 +993,22 @@ header h1 span {
   color: var(--muted);
 }
 
-.todo-dates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-}
-
 .todo-date {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: 0.72rem;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 82%, transparent);
   line-height: 1.2;
 }
 
 .todo-date svg {
   flex-shrink: 0;
+  opacity: 0.8;
 }
 
 .todo-date.date-done {
   color: var(--green);
-}
-
-.del-btn {
-  background: none;
-  border: none;
-  color: var(--muted);
-  cursor: pointer;
-  padding: 6px;
-  border-radius: 8px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.2s, background 0.2s, opacity 0.2s;
-}
-
-.del-btn:hover {
-  color: var(--accent2);
-  background: rgba(242, 95, 76, 0.12);
 }
 
 .empty {
@@ -770,61 +1074,6 @@ header h1 span {
 /* =========================================
    ТЕГИ (LINEAR / GITHUB STYLE) И ПЛАВАЮЩИЙ ПОПОВЕР
    ========================================= */
-
-.tag-pick-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  color: var(--muted);
-  font-family: "DM Sans", sans-serif;
-  font-size: 0.84rem;
-  font-weight: 500;
-  padding: 0 14px;
-  height: 46px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.2s, color 0.2s, background 0.2s;
-  flex-shrink: 0;
-}
-
-.tag-pick-btn:hover {
-  border-color: #5a5878;
-  color: var(--text);
-}
-
-.tag-pick-btn.has-tag {
-  border-color: color-mix(in srgb, var(--tag-c, var(--accent)) 42%, var(--border));
-  background: color-mix(in srgb, var(--tag-c, var(--accent)) 10%, var(--surface));
-  color: var(--text);
-}
-
-.tag-pick-btn.has-tag .tag-pick-icon {
-  display: none;
-}
-
-.tag-pick-dots {
-  display: inline-flex;
-  align-items: center;
-}
-
-.tag-pick-dots:empty {
-  display: none;
-}
-
-.tag-pick-mini-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1.5px solid var(--surface);
-  margin-left: -2px;
-}
-
-.tag-pick-mini-dot:first-child {
-  margin-left: 0;
-}
 
 /* Унифицированный маркер (точка или SVG-иконка) */
 .tag-dot {
@@ -2366,13 +2615,26 @@ header h1 span {
 
 .todo-item.is-pinned {
   border-color: rgba(232, 168, 56, 0.34);
-  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
+.todo-item.is-pinned:hover {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
 .todo-item.is-editing {
-  border-color: rgba(232, 168, 56, 0.55);
-  box-shadow: 0 0 0 3px rgba(232, 168, 56, 0.1);
+  border-color: rgba(232, 168, 56, 0.52);
+  box-shadow: 0 0 0 3px rgba(232, 168, 56, 0.09);
+}
+
+.load-more-item {
+  padding: 6px 0 2px;
+}
+
+.todo-act-btn.note-btn.is-open {
+  color: var(--accent);
+  background: rgba(232, 168, 56, 0.14);
 }
 
 .todo-title-row {

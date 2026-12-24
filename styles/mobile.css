@@ -51,26 +51,26 @@ body.device-mobile .stat strong {
 }
 
 /* Компактная строка ввода под палец на мобильном */
-body.device-mobile .input-row {
-  gap: 8px;
+body.device-mobile .task-composer {
   margin-bottom: 14px;
+  border-radius: 14px;
 }
 
-body.device-mobile .tag-pick-btn {
-  padding: 0 12px;
+body.device-mobile .composer-main {
+  padding: 11px 13px;
 }
 
-body.device-mobile .tag-pick-btn:not(.has-tag) #tag-pick-label {
-  display: none;
+body.device-mobile .composer-input {
+  font-size: 0.95rem;
 }
 
-body.device-mobile .add-btn {
-  width: 46px;
-  padding: 0;
+body.device-mobile .composer-footer {
+  padding: 9px 11px;
 }
 
-body.device-mobile .add-btn .add-btn-text {
-  display: none;
+body.device-mobile .composer-cancel-btn,
+body.device-mobile .composer-submit-btn {
+  height: 34px;
 }
 
 /* Сегментированные фильтры */
@@ -165,23 +165,13 @@ body.device-mobile .chip-count {
 
 /* Карточки задач под тач */
 body.device-mobile .todo-item {
-  padding: 14px;
+  padding: 13px 14px;
   gap: 12px;
 }
 
-body.device-mobile .todo-item:active {
-  transform: scale(0.99);
-}
-
 body.device-mobile .check-btn {
-  width: 24px;
-  height: 24px;
-}
-
-body.device-mobile .del-btn {
-  width: 34px;
-  height: 34px;
-  opacity: 0.75;
+  width: 22px;
+  height: 22px;
 }
 
 /* Мобильная адаптация настроек под палец */
