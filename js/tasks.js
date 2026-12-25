@@ -119,7 +119,9 @@ window.TaskUI = (() => {
     noteMini: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`,
     edit: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
     del: `<svg width="14" height="14" viewBox="0 0 15 15" fill="none"><path d="M2.5 2.5l10 10M12.5 2.5l-10 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
-    save: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5L13 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    save: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5L13 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    calendar: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+    calendarMini: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`
   };
 
   function cacheElements() {
@@ -261,6 +263,7 @@ window.TaskUI = (() => {
 
   function startTitleEdit(todoId) {
     window.TagUI?.closePopover();
+    window.DatePickerUI?.closePopover();
     if (editingNoteId) commitActiveNoteIfOpen();
     editingTitleId = todoId;
     ctx?.onRequestRender();
@@ -286,6 +289,7 @@ window.TaskUI = (() => {
 
   function startNoteEdit(todoId) {
     window.TagUI?.closePopover();
+    window.DatePickerUI?.closePopover();
     // Повторное нажатие на иконку заметки закрывает и автосохраняет редактор
     if (editingNoteId === todoId) {
       commitActiveNoteIfOpen();
@@ -389,6 +393,7 @@ window.TaskUI = (() => {
       todo.done_at,
       todo.pinned,
       todo.notes || "",
+      todo.due_date || null,
       todo.created_at,
       isEditingTitle,
       isEditingNote,
@@ -442,6 +447,13 @@ window.TaskUI = (() => {
       ? `<button class="todo-note-badge ${isNoteExpanded ? "open" : ""}" type="button" title="${isNoteExpanded ? "Свернуть заметку" : "Показать заметку"}">${ICONS.noteMini}<span>Заметка</span></button>`
       : "";
 
+    const dueInfo = todo.due_date && window.DateService
+      ? window.DateService.getDueInfo(todo.due_date, todo.done)
+      : { state: "none", label: "", fullLabel: "" };
+    const dueBadgeHtml = dueInfo.state !== "none"
+      ? `<button class="todo-due-pill state-${dueInfo.state}" type="button" title="${window.TagService.escapeHtml(dueInfo.fullLabel)} • клик для изменения">${ICONS.calendarMini}<span>${window.TagService.escapeHtml(dueInfo.label)}</span></button>`
+      : "";
+
     const titleBlockHtml = isEditingTitle
       ? `
         <div class="todo-inline-edit">
@@ -490,34 +502,47 @@ window.TaskUI = (() => {
         ${titleBlockHtml}
         ${noteBlockHtml}
         <div class="todo-bottom-row">
-          <div class="todo-tags-row">
-            ${k.tagsRowHtml}
+          <div class="todo-bottom-left">
+            <div class="todo-tags-row">
+              ${k.tagsRowHtml}
+            </div>
+            <div class="todo-meta">
+              ${dueBadgeHtml}
+              ${noteBadgeHtml}
+              <span class="todo-date" title="Создано: ${window.TagService.escapeHtml(createdFull)}">${ICONS.created} ${window.TagService.escapeHtml(createdShort)}</span>
+              ${doneDateHtml}
+            </div>
           </div>
-          <div class="todo-meta">
-            ${noteBadgeHtml}
-            <span class="todo-date" title="Создано: ${window.TagService.escapeHtml(createdFull)}">${ICONS.created} ${window.TagService.escapeHtml(createdShort)}</span>
-            ${doneDateHtml}
+          <div class="todo-actions">
+            <button class="todo-act-btn due-btn ${todo.due_date ? "has-due" : ""}" title="${todo.due_date ? "Изменить срок" : "Указать срок"}" type="button">
+              ${ICONS.calendar}
+            </button>
+            <button class="todo-act-btn pin-btn ${todo.pinned ? "active" : ""}" title="${todo.pinned ? "Открепить" : "Закрепить наверху"}" type="button">
+              ${ICONS.pin}
+            </button>
+            <button class="todo-act-btn note-btn ${hasNotes ? "has-note" : ""} ${isEditingNote ? "is-open" : ""}" title="${isEditingNote ? "Сохранить и закрыть заметку" : (hasNotes ? "Редактировать заметку" : "Добавить заметку")}" type="button">
+              ${ICONS.note}
+            </button>
+            <button class="todo-act-btn edit-btn" title="Редактировать задачу" type="button">
+              ${ICONS.edit}
+            </button>
+            <span class="todo-actions-sep" aria-hidden="true"></span>
+            <button class="todo-act-btn del-btn" title="Удалить задачу" type="button">
+              ${ICONS.del}
+            </button>
           </div>
         </div>
-      </div>
-      <div class="todo-actions">
-        <button class="todo-act-btn pin-btn ${todo.pinned ? "active" : ""}" title="${todo.pinned ? "Открепить" : "Закрепить наверху"}" type="button">
-          ${ICONS.pin}
-        </button>
-        <button class="todo-act-btn note-btn ${hasNotes ? "has-note" : ""} ${isEditingNote ? "is-open" : ""}" title="${isEditingNote ? "Сохранить и закрыть заметку" : (hasNotes ? "Редактировать заметку" : "Добавить заметку")}" type="button">
-          ${ICONS.note}
-        </button>
-        <button class="todo-act-btn edit-btn" title="Редактировать задачу" type="button">
-          ${ICONS.edit}
-        </button>
-        <button class="todo-act-btn del-btn" title="Удалить задачу" type="button">
-          ${ICONS.del}
-        </button>
       </div>
     `;
 
     li.querySelector(".check-btn").addEventListener("click", () => ctx.onToggleDone(todo));
     li.querySelector(".pin-btn").addEventListener("click", () => ctx.onTogglePin(todo));
+    li.querySelectorAll(".due-btn, .todo-due-pill").forEach((trigger) => {
+      trigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        window.DatePickerUI?.openPopover({ mode: "todo", todoId: todo.id, anchorEl: trigger });
+      });
+    });
     li.querySelector(".note-btn").addEventListener("click", (e) => {
       e.stopPropagation();
       startNoteEdit(todo.id);
