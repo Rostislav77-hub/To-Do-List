@@ -319,6 +319,9 @@ const sidebarUserCard = document.getElementById("sidebar-user-card");
 const profilePopover = document.getElementById("profile-popover");
 const dockSettingsBtn = document.getElementById("dock-settings-btn");
 const dockUpdateDot = document.getElementById("dock-update-dot");
+const mobileSettingsBtn = document.getElementById("mobile-settings-btn");
+const mobileSettingsBackBtn = document.getElementById("mobile-settings-back-btn");
+const mobileUpdateDot = document.getElementById("mobile-update-dot");
 const popoverAccountEmail = document.getElementById("popover-account-email");
 const popoverAccountSub = document.getElementById("popover-account-sub");
 const popoverChangelogBtn = document.getElementById("popover-changelog-btn");
@@ -467,6 +470,8 @@ function showPage(page, { skipHistory = false } = {}) {
 }
 
 navBtns.forEach(btn => btn.addEventListener("click", () => showPage(btn.dataset.page)));
+mobileSettingsBtn?.addEventListener("click", () => showPage("settings"));
+mobileSettingsBackBtn?.addEventListener("click", () => showPage("tasks"));
 
 // ==========================================
 // 5. PWA И УСТАНОВКА ПРИЛОЖЕНИЯ
@@ -2011,8 +2016,19 @@ window.TagUI.init({
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.7.2",
+  FALLBACK_VERSION: "1.7.3",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.7.3",
+      date: "26.12.2026",
+      title: "Улучшения мобильной версии",
+      items: [
+        "Кнопка «Настройки» на телефоне перенесена в правый верхний угол рядом с темой, а нижняя панель убрана для экономии места.",
+        "Убрана дублирующаяся кнопка смены темы в шапке Настроек — вместо неё добавлена кнопка возврата «Задачи».",
+        "Зафиксирован масштаб экрана на мобильных (без случайного зума при вводе текста и горизонтального сдвига).",
+        "Обновлена и освежена инструкция установки приложения на iPhone."
+      ]
+    },
     {
       version: "1.7.2",
       date: "25.12.2026",
@@ -2220,6 +2236,7 @@ const UpdateManager = {
     const btn = this.els.checkBtn;
     this.els.rowIcon?.classList.toggle("has-update", hasUpdate);
     dockUpdateDot?.classList.toggle("hidden", !hasUpdate);
+    mobileUpdateDot?.classList.toggle("hidden", !hasUpdate);
 
     if (!btn) return;
     if (hasUpdate) {

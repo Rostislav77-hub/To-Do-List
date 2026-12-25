@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
   <title>To-Do List</title>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
   <link rel="manifest" href="manifest.json"/>
@@ -352,8 +352,8 @@
                       <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
                   </button>
-                  <button class="action-icon theme-toggle-btn" title="Сменить тему" type="button">
-                    <svg class="icon-sun hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <button class="action-icon theme-toggle-btn" title="Сменить тему" type="button" aria-label="Сменить тему">
+                    <svg class="icon-sun hidden" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <circle cx="12" cy="12" r="5"></circle>
                       <line x1="12" y1="1" x2="12" y2="3"></line>
                       <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -364,9 +364,16 @@
                       <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
                       <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
                     </svg>
-                    <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg class="icon-moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
                     </svg>
+                  </button>
+                  <button class="action-icon mobile-settings-btn" id="mobile-settings-btn" title="Настройки" type="button" aria-label="Настройки">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="3"></circle>
+                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    <span class="mobile-update-dot hidden" id="mobile-update-dot" aria-hidden="true"></span>
                   </button>
                 </div>
               </div>
@@ -469,21 +476,11 @@
                   <p class="eyebrow">Персонализация</p>
                   <h1>Настройки</h1>
                 </div>
-                <button class="action-icon theme-toggle-btn mobile-only" title="Сменить тему" type="button">
-                  <svg class="icon-sun hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="5"></circle>
-                    <line x1="12" y1="1" x2="12" y2="3"></line>
-                    <line x1="12" y1="21" x2="12" y2="23"></line>
-                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                    <line x1="1" y1="12" x2="3" y2="12"></line>
-                    <line x1="21" y1="12" x2="23" y2="12"></line>
-                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                <button class="mobile-back-btn mobile-only" id="mobile-settings-back-btn" type="button" title="Вернуться к задачам" aria-label="Вернуться к задачам">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"></polyline>
                   </svg>
-                  <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                  </svg>
+                  <span>Задачи</span>
                 </button>
               </div>
             </header>
@@ -581,25 +578,35 @@
                   </div>
 
                   <div class="ios-install-card hidden" id="ios-install-section">
-                    <p class="ios-inline-title">Установка на экран «Домой» (iOS)</p>
-                    <div class="ios-step">
-                      <span class="ios-step-num">1</span>
-                      <span>Нажми кнопку
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="vertical-align:middle;margin:0 2px">
-                          <path d="M8 1v9M4 5l4-4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                          <path d="M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    <div class="settings-row-left-icon ios-install-head">
+                      <div class="row-icon-box">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
+                          <line x1="10" y1="18" x2="14" y2="18"></line>
                         </svg>
-                        в Safari внизу экрана
-                      </span>
+                      </div>
+                      <div class="settings-row-info">
+                        <span class="settings-row-title">Установить на iPhone</span>
+                        <span class="settings-row-desc">Полноэкранный запуск без панели Safari</span>
+                      </div>
                     </div>
-                    <div class="ios-step">
-                      <span class="ios-step-num">2</span>
-                      <span>Выбери <strong>«На экран Домой»</strong></span>
+
+                    <div class="ios-step-list">
+                      <div class="ios-step">
+                        <span class="ios-step-num">1</span>
+                        <span>Нажми <span class="ios-share-chip"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5v8.5M4.5 5L8 1.5 11.5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 10.5v2.2A1.3 1.3 0 003.8 14h8.4a1.3 1.3 0 001.3-1.3v-2.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg> Поделиться</span> на панели Safari</span>
+                      </div>
+                      <div class="ios-step">
+                        <span class="ios-step-num">2</span>
+                        <span>В списке действий выбери <strong>«На экран „Домой“»</strong></span>
+                      </div>
+                      <div class="ios-step">
+                        <span class="ios-step-num">3</span>
+                        <span>Подтверди кнопкой <strong>«Добавить»</strong> в углу экрана</span>
+                      </div>
                     </div>
-                    <div class="ios-step">
-                      <span class="ios-step-num">3</span>
-                      <span>Нажми <strong>«Добавить»</strong></span>
-                    </div>
+
+                    <p class="ios-install-note">Если сайт открыт внутри мессенджера — сначала нажми «Открыть в Safari».</p>
                   </div>
 
                   <div class="settings-row hidden" id="pwa-fallback-section">
@@ -635,7 +642,7 @@
                       <div class="settings-row-info">
                         <div class="version-title-line">
                           <span class="settings-row-title">Версия приложения</span>
-                          <span class="version-pill" id="app-version-badge">v1.7.2</span>
+                          <span class="version-pill" id="app-version-badge">v1.7.3</span>
                           <button class="changelog-link-btn" id="open-changelog-btn" type="button">Что нового</button>
                         </div>
                         <span class="settings-row-desc" id="update-status-desc">Проверка обновлений выполняется автоматически</span>
@@ -712,25 +719,7 @@
       </main>
     </div>
 
-    <!-- =====================================
-         НИЖНЯЯ НАВИГАЦИЯ (ТОЛЬКО ТЕЛЕФОН)
-         ===================================== -->
-    <nav class="bottom-nav mobile-only">
-      <button class="nav-btn active" data-page="tasks" type="button">
-        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-          <rect x="3" y="3" width="16" height="16" rx="3" stroke="currentColor" stroke-width="1.6"/>
-          <path d="M7 11l3 3 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>Задачи</span>
-      </button>
-      <button class="nav-btn" data-page="settings" type="button">
-        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-          <circle cx="11" cy="11" r="3" stroke="currentColor" stroke-width="1.6"/>
-          <path d="M11 2v2M11 18v2M2 11h2M18 11h2M4.93 4.93l1.41 1.41M15.66 15.66l1.41 1.41M4.93 17.07l1.41-1.41M15.66 6.34l1.41-1.41" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-        </svg>
-        <span>Настройки</span>
-      </button>
-    </nav>
+
   </div>
 
   <!-- Модальное окно удаления PWA -->
@@ -870,7 +859,7 @@
           <p class="eyebrow" style="margin-bottom:4px">История версий</p>
           <h2 class="modal-title" style="text-align:left">Что нового</h2>
         </div>
-        <span class="version-pill" id="changelog-current-pill">v1.7.2</span>
+        <span class="version-pill" id="changelog-current-pill">v1.7.3</span>
       </div>
       <div class="changelog-list" id="changelog-list"></div>
       <button class="modal-close-btn" id="changelog-close-btn" type="button">Закрыть</button>
