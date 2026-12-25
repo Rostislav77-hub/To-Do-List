@@ -95,6 +95,7 @@ const DataStore = {
       text,
       done: false,
       created_at: new Date().toISOString(),
+      updated_at: null,
       done_at: null,
       tag_ids: cleanTagIds,
       tag_id: cleanTagIds[0] || null,
@@ -614,6 +615,7 @@ async function syncGuestDataToCloud(userId) {
         text: t.text,
         done: !!t.done,
         created_at: t.created_at || new Date().toISOString(),
+        updated_at: t.updated_at || null,
         done_at: t.done_at || null,
         tag_ids: mappedIds,
         tag_id: mappedIds[0] || null,
@@ -2016,8 +2018,19 @@ window.TagUI.init({
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.7.3",
+  FALLBACK_VERSION: "1.7.4",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.7.4",
+      date: "26.12.2026",
+      title: "Многострочное редактирование задач и метаданные",
+      items: [
+        "Поле редактирования названия задачи стало многострочным и автоматически подстраивается под длину текста — длинные задачи больше не обрезаются.",
+        "При открытии редактирования курсор сразу устанавливается в конец текста без выделения.",
+        "Дата последнего изменения задачи сохраняется в базе и отображается во всплывающей подсказке при наведении на дату создания.",
+        "Обновлены метаданные, заголовки и Open Graph-превью приложения для мессенджеров."
+      ]
+    },
     {
       version: "1.7.3",
       date: "26.12.2026",

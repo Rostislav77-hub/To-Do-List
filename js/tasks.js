@@ -18,6 +18,7 @@ window.TaskService = (() => {
       text: String(raw.text || ""),
       done: !!raw.done,
       created_at: raw.created_at || new Date().toISOString(),
+      updated_at: raw.updated_at || null,
       done_at: raw.done_at || null,
       tag_ids: tagIds,
       tag_id: tagIds[0] || null,
@@ -261,6 +262,12 @@ window.TaskUI = (() => {
     }
   }
 
+  function autoResizeTitleInput(el) {
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(180, Math.max(36, el.scrollHeight)) + "px";
+  }
+
   function startTitleEdit(todoId) {
     window.TagUI?.closePopover();
     window.DatePickerUI?.closePopover();
@@ -271,20 +278,26 @@ window.TaskUI = (() => {
     requestAnimationFrame(() => {
       const inputEl = document.querySelector(`.todo-item[data-id="${CSS.escape(todoId)}"] .todo-inline-input`);
       if (inputEl) {
+        autoResizeTitleInput(inputEl);
         inputEl.focus();
-        inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+        const end = inputEl.value.length;
+        inputEl.setSelectionRange(end, end);
+        inputEl.scrollTop = inputEl.scrollHeight;
       }
     });
   }
 
   async function saveTitleEdit(todo, newValue) {
-    const trimmed = String(newValue || "").trim();
+    const trimmed = String(newValue || "").replace(/\r?\n+/g, " ").replace(/\s{2,}/g, " ").trim();
     editingTitleId = null;
     if (!trimmed || trimmed === todo.text) {
       ctx?.onRequestRender();
       return;
     }
-    await ctx?.onUpdateTodo(todo.id, { text: trimmed });
+    await ctx?.onUpdateTodo(todo.id, {
+      text: trimmed,
+      updated_at: new Date().toISOString()
+    });
   }
 
   function startNoteEdit(todoId) {
@@ -326,7 +339,10 @@ window.TaskUI = (() => {
       ctx?.onRequestRender();
       return;
     }
-    await ctx?.onUpdateTodo(todo.id, { notes: cleaned });
+    await ctx?.onUpdateTodo(todo.id, {
+      notes: cleaned,
+      updated_at: new Date().toISOString()
+    });
   }
 
   function toggleNoteExpand(todo) {
@@ -395,6 +411,7 @@ window.TaskUI = (() => {
       todo.notes || "",
       todo.due_date || null,
       todo.created_at,
+      todo.updated_at || null,
       isEditingTitle,
       isEditingNote,
       isNoteExpanded
@@ -439,6 +456,10 @@ window.TaskUI = (() => {
 
     const createdShort = window.TaskService.formatCompactDate(todo.created_at);
     const createdFull = window.TaskService.formatFullDate(todo.created_at);
+    const updatedFull = todo.updated_at ? window.TaskService.formatFullDate(todo.updated_at) : "";
+    const createdTooltip = updatedFull
+      ? `Создано: ${createdFull} · Изменено: ${updatedFull}`
+      : `Создано: ${createdFull}`;
     const doneDateHtml = todo.done_at
       ? `<span class="todo-date date-done" title="Выполнено: ${window.TagService.escapeHtml(window.TaskService.formatFullDate(todo.done_at))}">${ICONS.done} ${window.TagService.escapeHtml(window.TaskService.formatCompactDate(todo.done_at))}</span>`
       : "";
@@ -457,7 +478,7 @@ window.TaskUI = (() => {
     const titleBlockHtml = isEditingTitle
       ? `
         <div class="todo-inline-edit">
-          <input type="text" class="todo-inline-input" value="${window.TagService.escapeHtml(todo.text)}" maxlength="200"/>
+          <textarea class="todo-inline-input" rows="1" maxlength="200" aria-label="Редактировать задачу">${window.TagService.escapeHtml(todo.text)}</textarea>
           <div class="todo-inline-edit-btns">
             <button class="todo-inline-save" type="button" title="Сохранить (Enter)">${ICONS.save}</button>
             <button class="todo-inline-cancel" type="button" title="Отмена (Esc)">${ICONS.del}</button>
@@ -509,7 +530,7 @@ window.TaskUI = (() => {
             <div class="todo-meta">
               ${dueBadgeHtml}
               ${noteBadgeHtml}
-              <span class="todo-date" title="Создано: ${window.TagService.escapeHtml(createdFull)}">${ICONS.created} ${window.TagService.escapeHtml(createdShort)}</span>
+              <span class="todo-date" title="${window.TagService.escapeHtml(createdTooltip)}">${ICONS.created} ${window.TagService.escapeHtml(createdShort)}</span>
               ${doneDateHtml}
             </div>
           </div>
@@ -575,6 +596,18 @@ window.TaskUI = (() => {
           ctx.onRequestRender();
         }
       };
+
+      requestAnimationFrame(() => autoResizeTitleInput(inputEl));
+
+      inputEl.addEventListener("input", () => {
+        if (/[\r\n]/.test(inputEl.value)) {
+          const pos = inputEl.selectionStart || 0;
+          inputEl.value = inputEl.value.replace(/\r?\n+/g, " ");
+          const nextPos = Math.min(pos, inputEl.value.length);
+          inputEl.setSelectionRange(nextPos, nextPos);
+        }
+        autoResizeTitleInput(inputEl);
+      });
 
       inputEl.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
