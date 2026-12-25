@@ -803,45 +803,39 @@ body.device-desktop .todo-bottom-row {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 26px;
 }
 
-/* На ПК панель действий вынесена поверх правого края — текст занимает 100% ширины карточки */
+body.device-desktop .todo-bottom-left {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  flex: 1 1 auto;
+}
+
+/* На ПК панель действий аккуратно проявляется в правой части нижней строки без перекрытия текста */
 body.device-desktop .todo-actions {
-  position: absolute;
-  top: 9px;
-  right: 11px;
-  z-index: 4;
+  margin-left: auto;
   opacity: 0;
   pointer-events: none;
-  padding: 2px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--surface) 94%, var(--bg));
-  border: 1px solid var(--border);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: opacity 0.15s ease, transform 0.15s ease;
-  transform: translateY(-2px);
+  gap: 2px;
+  transition: opacity 0.16s ease;
 }
 
 body.device-desktop .todo-act-btn {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 7px;
 }
 
 body.device-desktop .todo-item:hover .todo-actions,
-body.device-desktop .todo-item:focus-within .todo-actions {
+body.device-desktop .todo-item:focus-within .todo-actions,
+body.device-desktop .todo-item.is-editing .todo-actions {
   opacity: 1;
   pointer-events: auto;
-  transform: translateY(0);
-}
-
-/* При inline-редактировании заголовка скрываем плавающую капсулу, чтобы не перекрывать ✓ и × */
-body.device-desktop .todo-item.is-editing .todo-actions {
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* Плашка Undo снизу по центру рабочей области */
@@ -885,4 +879,15 @@ body.device-desktop .update-toast {
   bottom: 24px;
   width: 360px;
   max-width: calc(100vw - 48px);
+}
+
+/* Подсветка счётчика просроченных задач в «Сегодня» */
+body.device-desktop .sidebar-badge.has-overdue {
+  background: rgba(242, 95, 76, 0.16);
+  border-color: rgba(242, 95, 76, 0.4);
+  color: var(--accent2);
+}
+
+body.device-desktop .header-search:focus-within {
+  width: 280px;
 }

@@ -74,26 +74,61 @@ body.device-mobile .composer-submit-btn {
 }
 
 /* Сегментированные фильтры */
+body.device-mobile .mobile-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.device-mobile .action-icon.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+body.device-mobile .mobile-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin-top: 12px;
+  padding: 0 10px 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--muted);
+}
+
+body.device-mobile .mobile-search-bar:focus-within {
+  border-color: rgba(232, 168, 56, 0.56);
+}
+
 body.device-mobile .filters {
   display: flex;
-  gap: 5px;
+  gap: 4px;
   margin-bottom: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+body.device-mobile .filters::-webkit-scrollbar {
+  display: none;
 }
 
 body.device-mobile .filter-btn {
-  flex: 1;
+  flex: 1 0 auto;
   background: none;
   border: none;
   color: var(--muted);
   font-family: "DM Sans", sans-serif;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 500;
-  padding: 9px 4px;
+  padding: 8px 10px;
   border-radius: 8px;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
@@ -310,19 +345,22 @@ body.device-mobile .update-toast-secondary {
   padding: 9px 14px;
 }
 
-/* Действия карточки задачи на мобильном: аккуратно внизу без сжатия заголовка */
-body.device-mobile .todo-item {
-  flex-wrap: wrap;
-}
-
+/* Действия карточки задачи на мобильном: рабочие кнопки слева, удаление — у правого края */
 body.device-mobile .todo-actions {
-  flex-basis: 100%;
-  justify-content: flex-end;
-  padding-left: 36px;
+  width: 100%;
+  justify-content: flex-start;
   margin-top: 2px;
   padding-top: 6px;
   border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
   gap: 6px;
+}
+
+body.device-mobile .todo-actions-sep {
+  display: none;
+}
+
+body.device-mobile .todo-actions .del-btn {
+  margin-left: auto;
 }
 
 body.device-mobile .todo-act-btn {
