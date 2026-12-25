@@ -116,7 +116,7 @@ window.TagUI = (() => {
     els.nameInput?.classList.toggle("error", !!msg);
   }
 
-  function openModal(editId = null, prefillName = "") {
+  function openModal(editId = null, prefillName = "", fromHistory = false) {
     closePopover();
     editingTagId = editId;
     const tags = ctx.getTags();
@@ -148,16 +148,27 @@ window.TagUI = (() => {
     renderIconButtons();
     updateModalPreview();
     els.modal?.classList.remove("hidden");
+    if (fromHistory !== true) {
+      window.HistoryManager?.push();
+    }
     setTimeout(() => {
       els.nameInput?.focus();
       els.nameInput?.select();
     }, 40);
   }
 
-  function closeModal() {
+  function closeModal(fromHistory = false) {
+    const wasOpen = Boolean(els.modal && !els.modal.classList.contains("hidden"));
     els.modal?.classList.add("hidden");
     resetModalDeleteConfirm();
     setModalError("");
+    if (wasOpen && fromHistory !== true) {
+      window.HistoryManager?.notifyModalClosed();
+    }
+  }
+
+  function getEditingTagId() {
+    return editingTagId;
   }
 
   let modalDeleteTimer = null;
@@ -1046,8 +1057,8 @@ window.TagUI = (() => {
     });
 
     els.saveBtn?.addEventListener("click", handleModalSave);
-    els.cancelBtn?.addEventListener("click", closeModal);
-    els.modalCloseX?.addEventListener("click", closeModal);
+    els.cancelBtn?.addEventListener("click", () => closeModal(false));
+    els.modalCloseX?.addEventListener("click", () => closeModal(false));
     els.modal?.addEventListener("click", (e) => {
       if (e.target === els.modal) closeModal();
     });
@@ -1071,6 +1082,7 @@ window.TagUI = (() => {
     init,
     openModal,
     closeModal,
+    getEditingTagId,
     openPopover,
     closePopover,
     closeHashtagSuggest,

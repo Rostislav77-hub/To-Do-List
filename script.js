@@ -449,7 +449,7 @@ document.querySelectorAll(".theme-toggle-btn").forEach(btn => {
   });
 });
 
-function showPage(page) {
+function showPage(page, { skipHistory = false } = {}) {
   activePage = page;
   document.body.classList.toggle("page-tasks-active", page === "tasks");
   pageTasks.classList.toggle("hidden", page !== "tasks");
@@ -461,6 +461,9 @@ function showPage(page) {
   }
   updateFilterUI();
   syncTagViews();
+  if (!skipHistory) {
+    window.HistoryManager?.push();
+  }
 }
 
 navBtns.forEach(btn => btn.addEventListener("click", () => showPage(btn.dataset.page)));
@@ -514,16 +517,31 @@ document.getElementById("install-btn")?.addEventListener("click", async () => {
   syncPwaRows();
 });
 
-document.getElementById("pwa-manage-btn")?.addEventListener("click", () => {
+function openPwaManageModal(fromHistory = false) {
   pwaManageModal?.classList.remove("hidden");
+  if (fromHistory !== true) {
+    window.HistoryManager?.push();
+  }
+}
+
+function closePwaManageModal(fromHistory = false) {
+  const wasOpen = Boolean(pwaManageModal && !pwaManageModal.classList.contains("hidden"));
+  pwaManageModal?.classList.add("hidden");
+  if (wasOpen && fromHistory !== true) {
+    window.HistoryManager?.notifyModalClosed();
+  }
+}
+
+document.getElementById("pwa-manage-btn")?.addEventListener("click", () => {
+  openPwaManageModal(false);
 });
 
 document.getElementById("pwa-manage-close-btn")?.addEventListener("click", () => {
-  pwaManageModal?.classList.add("hidden");
+  closePwaManageModal(false);
 });
 
 pwaManageModal?.addEventListener("click", (e) => {
-  if (e.target === pwaManageModal) pwaManageModal.classList.add("hidden");
+  if (e.target === pwaManageModal) closePwaManageModal(false);
 });
 
 document.getElementById("uninstall-btn").addEventListener("click", () => {
@@ -675,7 +693,8 @@ async function showApp(user) {
 
   authScreen.classList.add("hidden");
   appScreen.classList.remove("hidden");
-  showPage("tasks");
+  showPage("tasks", { skipHistory: true });
+  window.HistoryManager?.start();
 
   if (!isGuest && hasCloud && user) {
     subscribeRealtime(user.uid);
@@ -701,8 +720,9 @@ function showAuth() {
   if (mobileSearchInput) mobileSearchInput.value = "";
   mobileSearchBar?.classList.add("hidden");
   syncSearchControlsUI();
+  window.HistoryManager?.reset();
   window.TagUI.closePopover();
-  window.TagUI.closeModal();
+  window.TagUI.closeModal(true);
   window.DatePickerUI?.closePopover();
   window.TaskUI.resetState();
   window.TagUI.renderComposerButton();
@@ -1601,11 +1621,12 @@ filterBtns.forEach(btn => {
     syncComposerInheritedDue(true);
     visibleCount = 10;
     if (activePage !== "tasks") {
-      showPage("tasks");
+      showPage("tasks", { skipHistory: true });
     } else {
       updateFilterUI();
     }
     render();
+    window.HistoryManager?.push();
   });
 });
 
@@ -1614,6 +1635,7 @@ document.getElementById("clear-tag-filter-btn")?.addEventListener("click", () =>
   syncComposerInheritedTags(true);
   visibleCount = 10;
   render();
+  window.HistoryManager?.push();
 });
 
 function isAnyModalOpen() {
@@ -1675,9 +1697,9 @@ document.addEventListener("keydown", (e) => {
     if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
       collapseComposer(false);
     }
-    window.TagUI.closeModal();
-    document.getElementById("changelog-modal")?.classList.add("hidden");
-    pwaManageModal?.classList.add("hidden");
+    window.TagUI.closeModal(false);
+    UpdateManager.closeChangelogModal(false);
+    closePwaManageModal(false);
     return;
   }
 
@@ -1805,6 +1827,78 @@ window.DatePickerUI.init({
   }
 });
 
+// Подключение модуля навигации для боковых кнопок мыши (Mouse4/Mouse5) и свайпа «Назад»
+function getActiveHistoryModal() {
+  if (!document.getElementById("changelog-modal")?.classList.contains("hidden")) {
+    return { type: "changelog" };
+  }
+  if (pwaManageModal && !pwaManageModal.classList.contains("hidden")) {
+    return { type: "pwa-manage" };
+  }
+  if (!document.getElementById("tag-modal")?.classList.contains("hidden")) {
+    return { type: "tag", editId: window.TagUI.getEditingTagId?.() || null };
+  }
+  return null;
+}
+
+window.HistoryManager.init({
+  isReady: () => !appScreen.classList.contains("hidden"),
+
+  captureState: () => ({
+    page: activePage,
+    status: filterState.status,
+    tagIds: filterState.tagIds.slice(),
+    untaggedOnly: Boolean(filterState.untaggedOnly),
+    modal: getActiveHistoryModal()
+  }),
+
+  applyState: (snap) => {
+    if (!snap) return;
+
+    // Закрываем временные оверлеи и редактирование
+    closeProfilePopover();
+    window.TagUI.closePopover();
+    window.TagUI.closeHashtagSuggest();
+    window.DatePickerUI?.closePopover();
+    window.TaskUI.cancelActiveEdit();
+    if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
+      collapseComposer(false);
+    }
+
+    // Восстанавливаем фильтры (очищая теги, если какой-то успели удалить)
+    const validIds = new Set(tags.map((t) => t.id));
+    filterState.status = snap.status || "active";
+    filterState.tagIds = Array.isArray(snap.tagIds)
+      ? snap.tagIds.filter((id) => validIds.has(id))
+      : [];
+    filterState.untaggedOnly = Boolean(snap.untaggedOnly);
+
+    syncComposerInheritedTags(true);
+    syncComposerInheritedDue(true);
+    visibleCount = 10;
+
+    showPage(snap.page === "settings" ? "settings" : "tasks", { skipHistory: true });
+    render();
+
+    // Синхронизируем модальные окна
+    const modalType = snap.modal?.type || null;
+    if (modalType !== "changelog") UpdateManager.closeChangelogModal(true);
+    if (modalType !== "pwa-manage") closePwaManageModal(true);
+    if (modalType !== "tag") window.TagUI.closeModal(true);
+
+    if (modalType === "changelog") {
+      UpdateManager.openChangelogModal(true);
+    } else if (modalType === "pwa-manage") {
+      openPwaManageModal(true);
+    } else if (modalType === "tag") {
+      const editId = snap.modal?.editId || null;
+      if (!editId || validIds.has(editId)) {
+        window.TagUI.openModal(editId, "", true);
+      }
+    }
+  }
+});
+
 // Подключение модуля задач (TaskUI)
 window.TaskUI.init({
   getTags: () => tags,
@@ -1835,8 +1929,9 @@ window.TagUI.init({
     window.FilterEngine.toggleTag(filterState, tagId, additive);
     syncComposerInheritedTags(true);
     visibleCount = 10;
-    if (activePage !== "tasks") showPage("tasks");
+    if (activePage !== "tasks") showPage("tasks", { skipHistory: true });
     render();
+    window.HistoryManager?.push();
   },
 
   onRemoveTagFilter: (tagId) => {
@@ -1844,14 +1939,16 @@ window.TagUI.init({
     syncComposerInheritedTags(true);
     visibleCount = 10;
     render();
+    window.HistoryManager?.push();
   },
 
   onToggleUntaggedFilter: () => {
     window.FilterEngine.toggleUntagged(filterState);
     syncComposerInheritedTags(true);
     visibleCount = 10;
-    if (activePage !== "tasks") showPage("tasks");
+    if (activePage !== "tasks") showPage("tasks", { skipHistory: true });
     render();
+    window.HistoryManager?.push();
   },
 
   onUpdateTodoTags: async (todoId, nextIds) => {
@@ -1889,8 +1986,18 @@ window.TagUI.init({
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.7.0",
+  FALLBACK_VERSION: "1.7.1",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.7.1",
+      date: "25.12.2026",
+      title: "Поддержка боковых кнопок мыши (Назад / Вперёд)",
+      items: [
+        "Добавлен независимый модуль js/history.js на базе History API для навигации кнопками мыши (Mouse4 / Mouse5) и свайпом «Назад» на телефоне.",
+        "Кнопки «Назад / Вперёд» переключают списки, фильтры тегов, раздел Настроек и закрывают/открывают модальные окна без выхода из приложения.",
+        "Добавлена защитная точка входа — случайный клик «Назад» на первом экране не выкидывает из PWA."
+      ]
+    },
     {
       version: "1.7.0",
       date: "25.12.2026",
@@ -2114,13 +2221,20 @@ const UpdateManager = {
     }).join("");
   },
 
-  openChangelogModal() {
+  openChangelogModal(fromHistory = false) {
     this.renderChangelog();
     this.els.changelogModal?.classList.remove("hidden");
+    if (fromHistory !== true) {
+      window.HistoryManager?.push();
+    }
   },
 
-  closeChangelogModal() {
+  closeChangelogModal(fromHistory = false) {
+    const wasOpen = Boolean(this.els.changelogModal && !this.els.changelogModal.classList.contains("hidden"));
     this.els.changelogModal?.classList.add("hidden");
+    if (wasOpen && fromHistory !== true) {
+      window.HistoryManager?.notifyModalClosed();
+    }
   },
 
   prefetchInServiceWorker(timeoutMs = 2500) {
