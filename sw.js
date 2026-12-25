@@ -1,4 +1,4 @@
-const CACHE = 'todo-v33';
+const CACHE = 'todo-v34';
 const APP_SHELL = [
   './',
   './index.html',
