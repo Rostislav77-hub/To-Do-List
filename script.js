@@ -89,7 +89,7 @@ const DataStore = {
     }
   },
 
-  async createTodo(text, tagIds, isGuest, userId) {
+  async createTodo(text, tagIds, dueDate, isGuest, userId) {
     const cleanTagIds = Array.isArray(tagIds) ? tagIds.filter(Boolean) : (tagIds ? [tagIds] : []);
     const payload = {
       text,
@@ -102,7 +102,7 @@ const DataStore = {
       pinned: false,
       priority: null,
       order: null,
-      due_date: null
+      due_date: dueDate || null
     };
 
     if (isGuest || !hasCloud || !userId) {
@@ -298,9 +298,19 @@ const settingsPasswordStatus = document.getElementById("settings-password-status
 // Элементы десктопного сайдбара и меню профиля
 const desktopViewTitle = document.getElementById("desktop-view-title");
 const sidebarCollapseBtn = document.getElementById("sidebar-collapse-btn");
+const sidebarCountToday = document.getElementById("sidebar-count-today");
+const sidebarCountUpcoming = document.getElementById("sidebar-count-upcoming");
 const sidebarCountActive = document.getElementById("sidebar-count-active");
 const sidebarCountAll = document.getElementById("sidebar-count-all");
 const sidebarCountDone = document.getElementById("sidebar-count-done");
+
+const searchInput = document.getElementById("search-input");
+const searchClearBtn = document.getElementById("search-clear-btn");
+const searchKbdHint = document.getElementById("search-kbd-hint");
+const mobileSearchToggle = document.getElementById("mobile-search-toggle");
+const mobileSearchBar = document.getElementById("mobile-search-bar");
+const mobileSearchInput = document.getElementById("mobile-search-input");
+const mobileSearchClearBtn = document.getElementById("mobile-search-clear-btn");
 const sidebarAvatar = document.getElementById("sidebar-avatar");
 const sidebarStatusDot = document.getElementById("sidebar-status-dot");
 const sidebarUserEmail = document.getElementById("sidebar-user-email");
@@ -322,6 +332,8 @@ let activePage = "tasks";
 let filterState = window.FilterEngine.createState();
 let composerTagIds = [];
 let composerTagsDirty = false;
+let composerDueDate = null;
+let composerDueDirty = false;
 
 let activeTab = "login";
 let currentUser = null;
@@ -682,11 +694,19 @@ function showAuth() {
   tags = [];
   composerTagIds = [];
   composerTagsDirty = false;
+  composerDueDate = null;
+  composerDueDirty = false;
   filterState = window.FilterEngine.createState();
+  if (searchInput) searchInput.value = "";
+  if (mobileSearchInput) mobileSearchInput.value = "";
+  mobileSearchBar?.classList.add("hidden");
+  syncSearchControlsUI();
   window.TagUI.closePopover();
   window.TagUI.closeModal();
+  window.DatePickerUI?.closePopover();
   window.TaskUI.resetState();
   window.TagUI.renderComposerButton();
+  window.DatePickerUI?.renderComposerDueButton();
 
   activeTab = "login";
   localStorage.removeItem("guest_mode_active");
@@ -1125,6 +1145,34 @@ function syncComposerInheritedTags(force = false) {
   window.TagUI.renderComposerButton();
 }
 
+function syncComposerInheritedDue(force = false) {
+  if (!force && composerDueDirty) return;
+  composerDueDate = filterState.status === "today" ? window.DateService.todayKey() : null;
+  composerDueDirty = false;
+  window.DatePickerUI?.renderComposerDueButton();
+}
+
+function syncSearchControlsUI() {
+  const hasQuery = Boolean((filterState.search || "").trim());
+  searchClearBtn?.classList.toggle("hidden", !hasQuery);
+  searchKbdHint?.classList.toggle("hidden", hasQuery);
+  mobileSearchClearBtn?.classList.toggle("hidden", !hasQuery);
+  mobileSearchToggle?.classList.toggle("is-active", hasQuery || !mobileSearchBar?.classList.contains("hidden"));
+}
+
+function setSearchQuery(value, source = "desktop") {
+  filterState.search = value;
+  if (source !== "desktop" && searchInput && searchInput.value !== value) {
+    searchInput.value = value;
+  }
+  if (source !== "mobile" && mobileSearchInput && mobileSearchInput.value !== value) {
+    mobileSearchInput.value = value;
+  }
+  visibleCount = 10;
+  syncSearchControlsUI();
+  render();
+}
+
 const composerEl = document.getElementById("task-composer");
 const composerCancelBtn = document.getElementById("composer-cancel-btn");
 const composerIdleHintBtn = document.getElementById("composer-idle-hint");
@@ -1311,6 +1359,7 @@ function collapseComposer(clearText = false, idleDelayMs = 360) {
   if (clearText && input) {
     input.value = "";
     syncComposerInheritedTags(true);
+    syncComposerInheritedDue(true);
     updateComposerSubmitState();
   }
   composerEl.classList.remove("is-expanded");
@@ -1340,10 +1389,13 @@ async function insertTodo(rawText) {
     }
   }
 
-  // После отправки сбрасываем ручные теги и возвращаем автонаследование активного фильтра
-  syncComposerInheritedTags(true);
+  const dueToAttach = composerDueDate || null;
 
-  const created = await DataStore.createTodo(cleanText, combinedIds, isGuest, currentUser?.uid);
+  // После отправки возвращаем автонаследование активного фильтра (тег и срок)
+  syncComposerInheritedTags(true);
+  syncComposerInheritedDue(true);
+
+  const created = await DataStore.createTodo(cleanText, combinedIds, dueToAttach, isGuest, currentUser?.uid);
   if (created?.id) {
     window.TaskUI.markJustCreated(created.id);
     if (isGuest) {
@@ -1363,6 +1415,8 @@ const iconEmptyList = `<svg width="22" height="22" viewBox="0 0 24 24" fill="non
 function updateDesktopHeader() {
   if (!desktopViewTitle) return;
   const titles = {
+    today: 'На <span>сегодня</span>',
+    upcoming: 'Предстоящие <span>задачи</span>',
     active: 'Активные <span>задачи</span>',
     all: 'Все <span>задачи</span>',
     done: 'Выполненные <span>задачи</span>'
@@ -1373,12 +1427,17 @@ function updateDesktopHeader() {
 function render() {
   const excluded = window.TaskUI.getPendingDeleteIds();
   const stats = window.FilterEngine.getStats(todos, tags, excluded);
-  const visible = window.FilterEngine.getVisibleTodos(todos, filterState, stats.validIdSet, excluded);
+  const visible = window.FilterEngine.getVisibleTodos(todos, filterState, stats.validIdSet, excluded, tags);
 
   statTotal.textContent = stats.total;
   statDone.textContent = stats.done;
   statLeft.textContent = stats.left;
 
+  if (sidebarCountToday) {
+    sidebarCountToday.textContent = stats.todayCount;
+    sidebarCountToday.classList.toggle("has-overdue", stats.overdueCount > 0);
+  }
+  if (sidebarCountUpcoming) sidebarCountUpcoming.textContent = stats.upcomingCount;
   if (sidebarCountAll) sidebarCountAll.textContent = stats.total;
   if (sidebarCountDone) sidebarCountDone.textContent = stats.done;
   if (sidebarCountActive) sidebarCountActive.textContent = stats.left;
@@ -1397,14 +1456,26 @@ function render() {
     let icon = iconEmptyList;
     let title = "Список пуст";
     let sub = "Добавьте первую задачу выше";
+    let resetSearchHtml = "";
 
-    if (filterState.untaggedOnly) {
+    if ((filterState.search || "").trim()) {
+      title = "Ничего не найдено";
+      sub = `По запросу «${escapeHtml(filterState.search.trim())}» совпадений нет`;
+      resetSearchHtml = `<button class="empty-reset-btn" id="empty-reset-search-btn" type="button">Сбросить поиск</button>`;
+    } else if (filterState.untaggedOnly) {
       icon = iconEmptyCheck;
       title = "Все задачи разобраны";
       sub = "Неразобранных задач без тега не осталось";
     } else if (filterState.tagIds.length > 0) {
       title = filterState.tagIds.length > 1 ? "По этим тегам задач нет" : "По этому тегу задач нет";
       sub = "Выберите другой тег или сбросьте фильтр";
+    } else if (filterState.status === "today") {
+      icon = iconEmptyCheck;
+      title = "На сегодня задач нет";
+      sub = "Назначьте срок «Сегодня» любой задаче или создайте новую выше";
+    } else if (filterState.status === "upcoming") {
+      title = "Нет задач со сроком";
+      sub = "Укажите дату через кнопку «Срок» в поле ввода или на карточке";
     } else if (filterState.status === "done") {
       title = "Нет выполненных задач";
       sub = "Завершённые дела появятся здесь";
@@ -1418,7 +1489,11 @@ function render() {
       <div class="empty-icon-wrap">${icon}</div>
       <span>${title}</span>
       <span class="empty-sub">${sub}</span>
+      ${resetSearchHtml}
     `;
+    li.querySelector("#empty-reset-search-btn")?.addEventListener("click", () => {
+      setSearchQuery("", "reset");
+    });
     list.appendChild(li);
     window.TaskUI.syncScrollShadow();
     return;
@@ -1523,6 +1598,7 @@ function updateFilterUI() {
 filterBtns.forEach(btn => {
   btn.addEventListener("click", () => {
     filterState.status = btn.dataset.filter;
+    syncComposerInheritedDue(true);
     visibleCount = 10;
     if (activePage !== "tasks") {
       showPage("tasks");
@@ -1540,13 +1616,62 @@ document.getElementById("clear-tag-filter-btn")?.addEventListener("click", () =>
   render();
 });
 
+function isAnyModalOpen() {
+  return Boolean(
+    !authScreen.classList.contains("hidden") ||
+    !resetPasswordModal?.classList.contains("hidden") ||
+    !guestWarningModal?.classList.contains("hidden") ||
+    !document.getElementById("tag-modal")?.classList.contains("hidden") ||
+    !document.getElementById("changelog-modal")?.classList.contains("hidden") ||
+    !pwaManageModal?.classList.contains("hidden")
+  );
+}
+
+function isEditableElement(el) {
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+}
+
+function focusSearchInput() {
+  if (activePage !== "tasks") showPage("tasks");
+  if (DeviceManager.isDesktop()) {
+    searchInput?.focus();
+    searchInput?.select();
+  } else {
+    mobileSearchBar?.classList.remove("hidden");
+    syncSearchControlsUI();
+    mobileSearchInput?.focus();
+  }
+}
+
 document.addEventListener("keydown", (e) => {
+  // Ctrl+K / Cmd+K — быстрый фокус в поиск
+  if ((e.ctrlKey || e.metaKey) && e.code === "KeyK" && !isAnyModalOpen()) {
+    e.preventDefault();
+    focusSearchInput();
+    return;
+  }
+
   if (e.key === "Escape") {
     if (window.TaskUI.cancelActiveEdit()) return;
+    if (document.activeElement === searchInput || document.activeElement === mobileSearchInput) {
+      if ((filterState.search || "").trim()) {
+        setSearchQuery("", "reset");
+        return;
+      }
+      document.activeElement.blur();
+      if (!DeviceManager.isDesktop()) {
+        mobileSearchBar?.classList.add("hidden");
+        syncSearchControlsUI();
+      }
+      return;
+    }
     closeResetPasswordModal();
     closeProfilePopover();
     window.TagUI.closePopover();
     window.TagUI.closeHashtagSuggest();
+    window.DatePickerUI?.closePopover();
     if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
       collapseComposer(false);
     }
@@ -1555,6 +1680,22 @@ document.addEventListener("keydown", (e) => {
     pwaManageModal?.classList.add("hidden");
     return;
   }
+
+  // Одноклавишные хоткеи на ПК (только когда фокус не в поле ввода и нет открытых модалок)
+  if (!isEditableElement(document.activeElement) && !isAnyModalOpen() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === "/" || (e.code === "Slash" && !e.shiftKey)) {
+      e.preventDefault();
+      focusSearchInput();
+      return;
+    }
+    if (e.code === "KeyN") {
+      e.preventDefault();
+      if (activePage !== "tasks") showPage("tasks");
+      expandComposer(true);
+      return;
+    }
+  }
+
   if (
     e.key === "Enter" &&
     !authScreen.classList.contains("hidden") &&
@@ -1609,6 +1750,7 @@ document.addEventListener("pointerdown", (e) => {
   if (!composerEl?.classList.contains("is-expanded")) return;
   if (composerEl.contains(e.target)) return;
   if (document.getElementById("tag-popover")?.contains(e.target)) return;
+  if (document.getElementById("date-popover")?.contains(e.target)) return;
   if (document.getElementById("tag-modal")?.contains(e.target)) return;
   if (!input.value.trim()) {
     collapseComposer(false);
@@ -1622,6 +1764,46 @@ addBtn.addEventListener("click", (e) => {
 clearBtn.addEventListener("click", clearDone);
 ComposerPlaceholder.init();
 updateComposerSubmitState();
+
+// Поиск по задачам (ПК и мобильная версия)
+searchInput?.addEventListener("input", (e) => setSearchQuery(e.target.value, "desktop"));
+searchClearBtn?.addEventListener("click", () => {
+  setSearchQuery("", "reset");
+  searchInput?.focus();
+});
+
+mobileSearchToggle?.addEventListener("click", () => {
+  if (!mobileSearchBar) return;
+  const willShow = mobileSearchBar.classList.contains("hidden");
+  mobileSearchBar.classList.toggle("hidden", !willShow);
+  syncSearchControlsUI();
+  if (willShow) {
+    mobileSearchInput?.focus();
+  } else if ((filterState.search || "").trim()) {
+    setSearchQuery("", "reset");
+  }
+});
+
+mobileSearchInput?.addEventListener("input", (e) => setSearchQuery(e.target.value, "mobile"));
+mobileSearchClearBtn?.addEventListener("click", () => {
+  setSearchQuery("", "reset");
+  mobileSearchInput?.focus();
+});
+syncSearchControlsUI();
+
+// Подключение модуля сроков (DatePickerUI)
+window.DatePickerUI.init({
+  getTodos: () => todos,
+  getComposerDueDate: () => composerDueDate,
+  setComposerDueDate: (dateKey, userEdited = false) => {
+    composerDueDate = dateKey || null;
+    if (userEdited) composerDueDirty = true;
+    window.DatePickerUI.renderComposerDueButton();
+  },
+  onUpdateTodoDueDate: async (todoId, dateKey) => {
+    await updateTodoFields(todoId, { due_date: dateKey || null });
+  }
+});
 
 // Подключение модуля задач (TaskUI)
 window.TaskUI.init({
@@ -1707,8 +1889,20 @@ window.TagUI.init({
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.6.0",
+  FALLBACK_VERSION: "1.7.0",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.7.0",
+      date: "25.12.2026",
+      title: "Поиск, горячие клавиши и сроки задач",
+      items: [
+        "Мгновенный поиск по тексту задач, заметкам и названиям тегов (в шапке ПК и выдвижной строке на телефоне).",
+        "Горячие клавиши на ПК: / или Ctrl+K — фокус в поиск, N — новая задача, Esc — сброс и закрытие.",
+        "Сроки выполнения (due_date) с быстрым выбором «Сегодня / Завтра / Выходные / След. неделя» и встроенным мини-календарём.",
+        "Новые списки «Сегодня» (с просроченными) и «Предстоящие» в боковой панели и на мобильном.",
+        "Автоподстановка срока «Сегодня» при создании задачи внутри списка «Сегодня» и отдельный модуль js/dates.js."
+      ]
+    },
     {
       version: "1.6.0",
       date: "25.12.2026",
