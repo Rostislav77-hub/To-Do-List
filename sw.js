@@ -1,10 +1,11 @@
-const CACHE = 'todo-v27';
+const CACHE = 'todo-v30';
 const APP_SHELL = [
   './',
   './index.html',
   './styles/base.css',
   './styles/desktop.css',
   './styles/mobile.css',
+  './js/dates.js',
   './js/tags.js',
   './js/filters.js',
   './js/tag-ui.js',
