@@ -50,52 +50,86 @@
       </svg>
     </button>
 
-    <div class="auth-card">
-      <p class="eyebrow">Добро пожаловать</p>
-      <h1 class="auth-title">To-Do <span>List</span></h1>
+    <div class="auth-shell">
+      <div class="auth-card">
+        <div class="auth-header">
+          <h1 class="auth-title">To-Do <span>List</span></h1>
+          <p class="auth-subtitle" id="auth-subtitle">Добро пожаловать в To-Do List</p>
+        </div>
 
-      <div class="auth-tabs">
-        <button class="auth-tab" data-tab="guest" type="button">Без авторизации</button>
-        <button class="auth-tab active" data-tab="login" type="button">Войти</button>
-        <button class="auth-tab" data-tab="register" type="button">Регистрация</button>
+        <div class="auth-tabs" role="tablist" aria-label="Режим авторизации">
+          <button class="auth-tab active" data-tab="login" type="button" role="tab" aria-selected="true">Войти</button>
+          <button class="auth-tab" data-tab="register" type="button" role="tab" aria-selected="false">Регистрация</button>
+        </div>
+
+        <div class="auth-form">
+          <button class="btn-google" id="auth-google" type="button">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 01-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
+              <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z" fill="#34A853"/>
+              <path d="M3.964 10.71A5.41 5.41 0 013.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 000 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
+              <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 00.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
+            </svg>
+            <span>Войти через Google</span>
+          </button>
+
+          <div class="divider"><span>или с помощью email</span></div>
+
+          <div class="field-group">
+            <label for="auth-email">Email</label>
+            <div class="auth-input-wrap">
+              <svg class="auth-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+              </svg>
+              <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email"/>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <div class="field-label-row">
+              <label for="auth-password">Пароль</label>
+              <button class="forgot-password-link" id="forgot-password-btn" type="button">Забыли пароль?</button>
+            </div>
+            <div class="auth-input-wrap password-wrap">
+              <svg class="auth-input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+              </svg>
+              <input type="password" id="auth-password" placeholder="Минимум 6 символов" autocomplete="current-password"/>
+              <button class="eye-btn" id="eye-btn" type="button" tabindex="-1" aria-label="Показать или скрыть пароль">
+                <svg class="eye-open" width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <path d="M1 9s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <circle cx="9" cy="9" r="2.5" stroke="currentColor" stroke-width="1.5"/>
+                </svg>
+                <svg class="eye-closed hidden" width="18" height="18" viewBox="0 0 18 18" fill="none">
+                  <path d="M2 2l14 14M7.5 7.6A2.5 2.5 0 0011.4 11M5.2 5.3C3.3 6.5 2 8 2 9s3 6 7 6c1.5 0 2.9-.4 4-.9M8 3.1C8.3 3 8.7 3 9 3c4 0 7 5 7 6 0 .6-.4 1.5-1 2.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <p class="auth-error" id="auth-error"></p>
+          <button class="btn-primary" id="auth-submit" type="button">Войти</button>
+
+          <button class="auth-guest-btn" id="auth-guest-btn" type="button">
+            <span>Продолжить без авторизации</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
       </div>
 
-      <div class="auth-form">
-        <div class="field-group">
-          <label>Email</label>
-          <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="off"/>
-        </div>
-        <div class="field-group">
-          <div class="field-label-row">
-            <label for="auth-password">Пароль</label>
-            <button class="forgot-password-link" id="forgot-password-btn" type="button">Забыли пароль?</button>
-          </div>
-          <div class="password-wrap">
-            <input type="password" id="auth-password" placeholder="Минимум 6 символов" autocomplete="new-password"/>
-            <button class="eye-btn" id="eye-btn" type="button" tabindex="-1">
-              <svg class="eye-open" width="18" height="18" viewBox="0 0 18 18" fill="none">
-                <path d="M1 9s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                <circle cx="9" cy="9" r="2.5" stroke="currentColor" stroke-width="1.5"/>
-              </svg>
-              <svg class="eye-closed hidden" width="18" height="18" viewBox="0 0 18 18" fill="none">
-                <path d="M2 2l14 14M7.5 7.6A2.5 2.5 0 0011.4 11M5.2 5.3C3.3 6.5 2 8 2 9s3 6 7 6c1.5 0 2.9-.4 4-.9M8 3.1C8.3 3 8.7 3 9 3c4 0 7 5 7 6 0 .6-.4 1.5-1 2.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <p class="auth-error" id="auth-error"></p>
-        <button class="btn-primary" id="auth-submit" type="button">Войти</button>
-        <div class="divider"><span>или</span></div>
-        <button class="btn-google" id="auth-google" type="button">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 01-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
-            <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z" fill="#34A853"/>
-            <path d="M3.964 10.71A5.41 5.41 0 013.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 000 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
-            <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 00.957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
-          </svg>
-          Войти через Google
-        </button>
-      </div>
+      <p class="auth-footnote">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="4" width="14" height="10" rx="2"></rect>
+          <line x1="6" y1="18" x2="12" y2="18"></line>
+          <rect x="16" y="8" width="6" height="12" rx="1.5"></rect>
+        </svg>
+        <span>Синхронизация для ПК и мобильных устройств</span>
+      </p>
     </div>
   </div>
 
@@ -601,7 +635,7 @@
                       <div class="settings-row-info">
                         <div class="version-title-line">
                           <span class="settings-row-title">Версия приложения</span>
-                          <span class="version-pill" id="app-version-badge">v1.7.1</span>
+                          <span class="version-pill" id="app-version-badge">v1.7.2</span>
                           <button class="changelog-link-btn" id="open-changelog-btn" type="button">Что нового</button>
                         </div>
                         <span class="settings-row-desc" id="update-status-desc">Проверка обновлений выполняется автоматически</span>
@@ -836,7 +870,7 @@
           <p class="eyebrow" style="margin-bottom:4px">История версий</p>
           <h2 class="modal-title" style="text-align:left">Что нового</h2>
         </div>
-        <span class="version-pill" id="changelog-current-pill">v1.7.1</span>
+        <span class="version-pill" id="changelog-current-pill">v1.7.2</span>
       </div>
       <div class="changelog-list" id="changelog-list"></div>
       <button class="modal-close-btn" id="changelog-close-btn" type="button">Закрыть</button>

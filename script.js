@@ -730,7 +730,14 @@ function showAuth() {
 
   activeTab = "login";
   localStorage.removeItem("guest_mode_active");
-  authTabs.forEach(t => t.classList.toggle("active", t.dataset.tab === "login"));
+  authTabs.forEach(t => {
+    const isActive = t.dataset.tab === "login";
+    t.classList.toggle("active", isActive);
+    t.setAttribute("aria-selected", String(isActive));
+  });
+  const authSubtitleNode = document.getElementById("auth-subtitle");
+  if (authSubtitleNode) authSubtitleNode.textContent = "Добро пожаловать в To-Do List";
+  authPassword?.setAttribute("autocomplete", "current-password");
   authSubmit.textContent = "Войти";
   authError.textContent = "";
   forgotPasswordBtn?.classList.remove("hidden", "highlight");
@@ -748,6 +755,13 @@ function enterGuestMode() {
   localStorage.setItem("guest_mode_active", "true");
   showApp({ email: "Гость" });
 }
+
+const authSubtitleEl = document.getElementById("auth-subtitle");
+const authGuestBtn = document.getElementById("auth-guest-btn");
+
+authGuestBtn?.addEventListener("click", () => {
+  guestWarningModal?.classList.remove("hidden");
+});
 
 authTabs.forEach(tab => {
   tab.addEventListener("click", () => {
@@ -769,17 +783,28 @@ authTabs.forEach(tab => {
       authPassword.value = "";
     }
 
-    authTabs.forEach(t => t.classList.toggle("active", t.dataset.tab === activeTab));
-    authSubmit.textContent = activeTab === "login" ? "Войти" : "Зарегистрироваться";
+    authTabs.forEach(t => {
+      const isActive = t.dataset.tab === activeTab;
+      t.classList.toggle("active", isActive);
+      t.setAttribute("aria-selected", String(isActive));
+    });
+    if (authSubtitleEl) {
+      authSubtitleEl.textContent = activeTab === "login"
+        ? "Добро пожаловать в To-Do List"
+        : "Создайте аккаунт для синхронизации";
+    }
+    authPassword?.setAttribute("autocomplete", activeTab === "login" ? "current-password" : "new-password");
+    authSubmit.textContent = activeTab === "login" ? "Войти" : "Создать аккаунт";
     authError.textContent = "";
     forgotPasswordBtn?.classList.toggle("hidden", activeTab !== "login");
     forgotPasswordBtn?.classList.remove("highlight");
+    authEmail?.classList.remove("error");
+    authPassword?.classList.remove("error");
   });
 });
 
 guestContinueBtn?.addEventListener("click", () => {
   guestWarningModal.classList.add("hidden");
-  authTabs.forEach(t => t.classList.toggle("active", t.dataset.tab === "guest"));
   enterGuestMode();
 });
 
@@ -1986,8 +2011,19 @@ window.TagUI.init({
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.7.1",
+  FALLBACK_VERSION: "1.7.2",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.7.2",
+      date: "25.12.2026",
+      title: "Обновлённый экран входа и регистрации",
+      items: [
+        "Минималистичная карточка авторизации с тонкой стеклянной обводкой, акцентной линией сверху и подписью о синхронизации.",
+        "Ровные 2 вкладки «Войти / Регистрация» в одну строку, гостевой режим вынесен аккуратной ссылкой вниз.",
+        "Кнопка «Войти через Google» поднята наверх, в поля Email и Пароль добавлены иконки.",
+        "Кнопка входа переведена на спокойный матовый акцент с мягким свечением при наведении."
+      ]
+    },
     {
       version: "1.7.1",
       date: "25.12.2026",

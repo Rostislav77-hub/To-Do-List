@@ -264,12 +264,16 @@ body.device-mobile .tag-modal-footer-right {
 
 /* Авторизация на узких экранах */
 body.device-mobile .auth-card {
-  padding: 28px 22px;
+  padding: 28px 22px 22px;
   border-radius: 20px;
 }
 
+body.device-mobile .auth-title {
+  font-size: 1.95rem;
+}
+
 body.device-mobile .auth-tab {
-  font-size: 0.78rem;
+  font-size: 0.82rem;
 }
 
 /* Нижняя панель навигации со стеклянным эффектом */
