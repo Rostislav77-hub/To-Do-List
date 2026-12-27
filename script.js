@@ -89,8 +89,9 @@ const DataStore = {
     }
   },
 
-  async createTodo(text, tagIds, dueDate, isGuest, userId) {
+  async createTodo(text, tagIds, dueDate, priority, isGuest, userId) {
     const cleanTagIds = Array.isArray(tagIds) ? tagIds.filter(Boolean) : (tagIds ? [tagIds] : []);
+    const cleanPriority = window.PriorityService ? window.PriorityService.normalize(priority) : (priority ?? null);
     const payload = {
       text,
       done: false,
@@ -101,7 +102,7 @@ const DataStore = {
       tag_id: cleanTagIds[0] || null,
       notes: "",
       pinned: false,
-      priority: null,
+      priority: cleanPriority,
       order: null,
       due_date: dueDate || null
     };
@@ -338,6 +339,7 @@ let composerTagIds = [];
 let composerTagsDirty = false;
 let composerDueDate = null;
 let composerDueDirty = false;
+let composerPriority = null;
 
 let activeTab = "login";
 let currentUser = null;
@@ -722,6 +724,7 @@ function showAuth() {
   composerTagsDirty = false;
   composerDueDate = null;
   composerDueDirty = false;
+  composerPriority = null;
   filterState = window.FilterEngine.createState();
   if (searchInput) searchInput.value = "";
   if (mobileSearchInput) mobileSearchInput.value = "";
@@ -731,9 +734,11 @@ function showAuth() {
   window.TagUI.closePopover();
   window.TagUI.closeModal(true);
   window.DatePickerUI?.closePopover();
+  window.PriorityUI?.closePopover();
   window.TaskUI.resetState();
   window.TagUI.renderComposerButton();
   window.DatePickerUI?.renderComposerDueButton();
+  window.PriorityUI?.renderComposerButton();
 
   activeTab = "login";
   localStorage.removeItem("guest_mode_active");
@@ -1410,8 +1415,10 @@ function collapseComposer(clearText = false, idleDelayMs = 360) {
   window.TagUI.closeHashtagSuggest();
   if (clearText && input) {
     input.value = "";
+    composerPriority = null;
     syncComposerInheritedTags(true);
     syncComposerInheritedDue(true);
+    window.PriorityUI?.renderComposerButton();
     updateComposerSubmitState();
   }
   composerEl.classList.remove("is-expanded");
@@ -1432,7 +1439,10 @@ function updateComposerSubmitState() {
 }
 
 async function insertTodo(rawText) {
-  const { cleanText, matchedTagIds } = window.TagService.extractHashtags(rawText, tags);
+  const prioExtracted = window.PriorityService
+    ? window.PriorityService.extractFromText(rawText)
+    : { cleanText: rawText, priority: null };
+  const { cleanText, matchedTagIds } = window.TagService.extractHashtags(prioExtracted.cleanText, tags);
 
   const combinedIds = [];
   for (const id of [...composerTagIds, ...matchedTagIds]) {
@@ -1442,12 +1452,15 @@ async function insertTodo(rawText) {
   }
 
   const dueToAttach = composerDueDate || null;
+  const priorityToAttach = composerPriority ?? prioExtracted.priority ?? null;
 
-  // После отправки возвращаем автонаследование активного фильтра (тег и срок)
+  // После отправки возвращаем автонаследование активного фильтра (тег и срок) и сбрасываем приоритет
+  composerPriority = null;
   syncComposerInheritedTags(true);
   syncComposerInheritedDue(true);
+  window.PriorityUI?.renderComposerButton();
 
-  const created = await DataStore.createTodo(cleanText, combinedIds, dueToAttach, isGuest, currentUser?.uid);
+  const created = await DataStore.createTodo(cleanText, combinedIds, dueToAttach, priorityToAttach, isGuest, currentUser?.uid);
   if (created?.id) {
     window.TaskUI.markJustCreated(created.id);
     if (isGuest) {
@@ -1479,7 +1492,10 @@ function updateDesktopHeader() {
 function render() {
   const excluded = window.TaskUI.getPendingDeleteIds();
   const stats = window.FilterEngine.getStats(todos, tags, excluded);
-  const visible = window.FilterEngine.getVisibleTodos(todos, filterState, stats.validIdSet, excluded, tags);
+  const rawVisible = window.FilterEngine.getVisibleTodos(todos, filterState, stats.validIdSet, excluded, tags);
+  const visible = window.PriorityService
+    ? window.PriorityService.sortTodos(rawVisible, filterState.status)
+    : rawVisible;
 
   statTotal.textContent = stats.total;
   statDone.textContent = stats.done;
@@ -1726,6 +1742,7 @@ document.addEventListener("keydown", (e) => {
     window.TagUI.closePopover();
     window.TagUI.closeHashtagSuggest();
     window.DatePickerUI?.closePopover();
+    window.PriorityUI?.closePopover();
     if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
       collapseComposer(false);
     }
@@ -1805,6 +1822,7 @@ document.addEventListener("pointerdown", (e) => {
   if (composerEl.contains(e.target)) return;
   if (document.getElementById("tag-popover")?.contains(e.target)) return;
   if (document.getElementById("date-popover")?.contains(e.target)) return;
+  if (document.getElementById("priority-popover")?.contains(e.target)) return;
   if (document.getElementById("tag-modal")?.contains(e.target)) return;
   if (!input.value.trim()) {
     collapseComposer(false);
@@ -1859,6 +1877,22 @@ window.DatePickerUI.init({
   }
 });
 
+// Подключение модуля приоритетов (PriorityUI)
+window.PriorityUI?.init({
+  getTodos: () => todos,
+  getComposerPriority: () => composerPriority,
+  setComposerPriority: (nextPriority) => {
+    composerPriority = window.PriorityService.normalize(nextPriority);
+    window.PriorityUI.renderComposerButton();
+  },
+  onUpdateTodoPriority: async (todoId, nextPriority) => {
+    await updateTodoFields(todoId, {
+      priority: window.PriorityService.normalize(nextPriority),
+      updated_at: new Date().toISOString()
+    });
+  }
+});
+
 // Подключение модуля навигации для боковых кнопок мыши (Mouse4/Mouse5) и свайпа «Назад»
 function getActiveHistoryModal() {
   if (!document.getElementById("changelog-modal")?.classList.contains("hidden")) {
@@ -1892,6 +1926,7 @@ window.HistoryManager.init({
     window.TagUI.closePopover();
     window.TagUI.closeHashtagSuggest();
     window.DatePickerUI?.closePopover();
+    window.PriorityUI?.closePopover();
     window.TaskUI.cancelActiveEdit();
     if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
       collapseComposer(false);
@@ -2018,8 +2053,19 @@ window.TagUI.init({
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.7.4",
+  FALLBACK_VERSION: "1.8.0",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.8.0",
+      date: "26.12.2026",
+      title: "Приоритеты задач (P1 / P2 / P3)",
+      items: [
+        "Добавлены 3 уровня приоритета: Высокий (P1), Средний (P2), Низкий (P3) и режим без приоритета.",
+        "Чекбокс и тонкий индикатор по левому краю карточки окрашиваются в цвет приоритета — важность считывается мгновенно без визуального шума.",
+        "Выбор приоритета в 1 клик через флажок в композере и на карточке задачи (с быстрым выбором клавишами 1 / 2 / 3 / 0 и токенами !1, !2, !3 при вводе).",
+        "Умная сортировка автоматически поднимает более важные задачи выше внутри списков «Активные», «Сегодня» и внутри каждого дня в «Сроках»."
+      ]
+    },
     {
       version: "1.7.4",
       date: "26.12.2026",

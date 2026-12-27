@@ -3634,3 +3634,299 @@ header h1 span {
   border-color: rgba(242, 95, 76, 0.4);
   background: rgba(242, 95, 76, 0.08);
 }
+
+/* =========================================
+   ПРИОРИТЕТЫ ЗАДАЧ (P1 / P2 / P3)
+   ========================================= */
+
+:root {
+  --prio-1: #f25f4c;
+  --prio-2: var(--accent);
+  --prio-3: #5b9bf8;
+}
+
+:root[data-theme="light"] {
+  --prio-1: #e5484d;
+  --prio-2: #d98b16;
+  --prio-3: #3b82f6;
+}
+
+/* Тонкий вертикальный маркер по левому краю карточки (без сдвига вёрстки) */
+.todo-item.priority-1::before,
+.todo-item.priority-2::before,
+.todo-item.priority-3::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.todo-item.priority-1::before {
+  background: var(--prio-1);
+  opacity: 0.92;
+}
+
+.todo-item.priority-2::before {
+  background: var(--prio-2);
+  opacity: 0.78;
+}
+
+.todo-item.priority-3::before {
+  background: var(--prio-3);
+  opacity: 0.65;
+}
+
+.todo-item.done.priority-1::before,
+.todo-item.done.priority-2::before,
+.todo-item.done.priority-3::before {
+  opacity: 0.24;
+}
+
+/* Окрашивание чекбокса под цвет приоритета (в стиле Todoist) */
+.todo-item.priority-1:not(.done) .check-btn {
+  border-color: var(--prio-1);
+  background: color-mix(in srgb, var(--prio-1) 14%, transparent);
+}
+
+.todo-item.priority-1:not(.done) .check-btn:hover {
+  border-color: var(--prio-1);
+  background: color-mix(in srgb, var(--prio-1) 24%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--prio-1) 18%, transparent);
+}
+
+.todo-item.priority-2:not(.done) .check-btn {
+  border-color: var(--prio-2);
+  background: color-mix(in srgb, var(--prio-2) 14%, transparent);
+}
+
+.todo-item.priority-2:not(.done) .check-btn:hover {
+  border-color: var(--prio-2);
+  background: color-mix(in srgb, var(--prio-2) 24%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--prio-2) 18%, transparent);
+}
+
+.todo-item.priority-3:not(.done) .check-btn {
+  border-color: var(--prio-3);
+  background: color-mix(in srgb, var(--prio-3) 14%, transparent);
+}
+
+.todo-item.priority-3:not(.done) .check-btn:hover {
+  border-color: var(--prio-3);
+  background: color-mix(in srgb, var(--prio-3) 24%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--prio-3) 18%, transparent);
+}
+
+/* Кнопка-флажок в нижней панели действий карточки */
+.todo-act-btn.priority-btn.has-priority.tone-p1 {
+  color: var(--prio-1);
+}
+
+.todo-act-btn.priority-btn.has-priority.tone-p2 {
+  color: var(--prio-2);
+}
+
+.todo-act-btn.priority-btn.has-priority.tone-p3 {
+  color: var(--prio-3);
+}
+
+.todo-act-btn.priority-btn.has-priority.tone-p1:hover {
+  background: color-mix(in srgb, var(--prio-1) 13%, transparent);
+}
+
+.todo-act-btn.priority-btn.has-priority.tone-p2:hover {
+  background: color-mix(in srgb, var(--prio-2) 13%, transparent);
+}
+
+.todo-act-btn.priority-btn.has-priority.tone-p3:hover {
+  background: color-mix(in srgb, var(--prio-3) 13%, transparent);
+}
+
+/* Кнопка и чип приоритета в композере */
+.composer-priority-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.composer-priority-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+  font-size: 0.77rem;
+  font-weight: 600;
+}
+
+.composer-priority-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0 6px 0 9px;
+  background: none;
+  border: none;
+  color: inherit;
+  font-family: "DM Sans", sans-serif;
+  font-size: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+
+.composer-priority-chip-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 7px 0 4px;
+  background: none;
+  border: none;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.composer-priority-chip-clear:hover {
+  opacity: 1;
+}
+
+.composer-priority-chip.tone-p1 {
+  color: var(--prio-1);
+  background: color-mix(in srgb, var(--prio-1) 13%, transparent);
+  border-color: color-mix(in srgb, var(--prio-1) 38%, transparent);
+}
+
+.composer-priority-chip.tone-p2 {
+  color: var(--prio-2);
+  background: color-mix(in srgb, var(--prio-2) 13%, transparent);
+  border-color: color-mix(in srgb, var(--prio-2) 38%, transparent);
+}
+
+.composer-priority-chip.tone-p3 {
+  color: var(--prio-3);
+  background: color-mix(in srgb, var(--prio-3) 13%, transparent);
+  border-color: color-mix(in srgb, var(--prio-3) 36%, transparent);
+}
+
+/* Плавающий поповер выбора приоритета */
+.priority-popover {
+  position: fixed;
+  z-index: 266;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+  animation: popoverFade 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme="light"] .priority-popover {
+  box-shadow: 0 14px 36px rgba(15, 14, 23, 0.14);
+}
+
+.priority-popover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+}
+
+.priority-opt-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.13s ease;
+}
+
+.priority-opt-btn:hover {
+  background: var(--bg);
+}
+
+.priority-opt-btn.selected {
+  background: color-mix(in srgb, var(--accent) 11%, var(--bg));
+}
+
+.priority-opt-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.priority-opt-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.priority-opt-btn.tone-p1 .priority-opt-icon {
+  color: var(--prio-1);
+}
+
+.priority-opt-btn.tone-p2 .priority-opt-icon {
+  color: var(--prio-2);
+}
+
+.priority-opt-btn.tone-p3 .priority-opt-icon {
+  color: var(--prio-3);
+}
+
+.priority-opt-btn.tone-none .priority-opt-icon,
+.priority-opt-btn.tone-none .priority-opt-label {
+  color: var(--muted);
+}
+
+.priority-opt-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.priority-opt-code {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.priority-opt-btn.tone-p1 .priority-opt-code {
+  color: var(--prio-1);
+  border-color: color-mix(in srgb, var(--prio-1) 34%, transparent);
+}
+
+.priority-opt-btn.tone-p2 .priority-opt-code {
+  color: var(--prio-2);
+  border-color: color-mix(in srgb, var(--prio-2) 34%, transparent);
+}
+
+.priority-opt-btn.tone-p3 .priority-opt-code {
+  color: var(--prio-3);
+  border-color: color-mix(in srgb, var(--prio-3) 34%, transparent);
+}
+
+.priority-opt-check {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}

@@ -352,6 +352,7 @@ window.TagUI = (() => {
 
   function openPopover({ mode, todoId = null, anchorEl }) {
     window.DatePickerUI?.closePopover();
+    window.PriorityUI?.closePopover();
     if (
       popoverState.open &&
       popoverState.mode === mode &&

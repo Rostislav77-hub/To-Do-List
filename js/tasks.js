@@ -24,7 +24,7 @@ window.TaskService = (() => {
       tag_id: tagIds[0] || null,
       notes: typeof raw.notes === "string" ? raw.notes : "",
       pinned: !!raw.pinned,
-      priority: raw.priority ?? null,
+      priority: window.PriorityService ? window.PriorityService.normalize(raw.priority) : (raw.priority ?? null),
       order: typeof raw.order === "number" ? raw.order : null,
       due_date: raw.due_date || null
     };
@@ -115,6 +115,8 @@ window.TaskUI = (() => {
     check: `<svg width="10" height="8" viewBox="0 0 11 9" fill="none"><path d="M1 4l3.5 3.5L10 1" stroke="#0f0e17" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     created: `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><circle cx="5.5" cy="5.5" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 3v2.5l1.5 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
     done: `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M1.5 6l3 3 5-5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    flag: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 4h11l-1.8 4.5L15 13H4"/></svg>`,
+    flagFilled: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 4h11l-1.8 4.5L15 13H4" fill="currentColor" fill-opacity="0.28"/></svg>`,
     pin: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>`,
     note: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`,
     noteMini: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`,
@@ -271,6 +273,7 @@ window.TaskUI = (() => {
   function startTitleEdit(todoId) {
     window.TagUI?.closePopover();
     window.DatePickerUI?.closePopover();
+    window.PriorityUI?.closePopover();
     if (editingNoteId) commitActiveNoteIfOpen();
     editingTitleId = todoId;
     ctx?.onRequestRender();
@@ -303,6 +306,7 @@ window.TaskUI = (() => {
   function startNoteEdit(todoId) {
     window.TagUI?.closePopover();
     window.DatePickerUI?.closePopover();
+    window.PriorityUI?.closePopover();
     // Повторное нажатие на иконку заметки закрывает и автосохраняет редактор
     if (editingNoteId === todoId) {
       commitActiveNoteIfOpen();
@@ -408,6 +412,7 @@ window.TaskUI = (() => {
       todo.done,
       todo.done_at,
       todo.pinned,
+      todo.priority ?? null,
       todo.notes || "",
       todo.due_date || null,
       todo.created_at,
@@ -438,10 +443,14 @@ window.TaskUI = (() => {
       justCreatedIds.delete(todo.id);
     }
 
+    const prioVal = window.PriorityService ? window.PriorityService.normalize(todo.priority) : (todo.priority ?? null);
+    const prioInfo = window.PriorityService ? window.PriorityService.getInfo(prioVal) : { label: "Приоритет", code: "", tone: "none" };
+
     li.className = [
       "todo-item",
       todo.done ? "done" : "",
       todo.pinned ? "is-pinned" : "",
+      prioVal ? `priority-${prioVal}` : "",
       isEditingTitle || isEditingNote ? "is-editing" : "",
       isNew ? "is-new" : ""
     ].filter(Boolean).join(" ");
@@ -535,6 +544,9 @@ window.TaskUI = (() => {
             </div>
           </div>
           <div class="todo-actions">
+            <button class="todo-act-btn priority-btn ${prioVal ? `has-priority tone-${prioInfo.tone}` : ""}" title="${prioVal ? `Приоритет: ${prioInfo.label} (${prioInfo.code}) • изменить` : "Указать приоритет"}" type="button">
+              ${prioVal ? ICONS.flagFilled : ICONS.flag}
+            </button>
             <button class="todo-act-btn due-btn ${todo.due_date ? "has-due" : ""}" title="${todo.due_date ? "Изменить срок" : "Указать срок"}" type="button">
               ${ICONS.calendar}
             </button>
@@ -558,9 +570,14 @@ window.TaskUI = (() => {
 
     li.querySelector(".check-btn").addEventListener("click", () => ctx.onToggleDone(todo));
     li.querySelector(".pin-btn").addEventListener("click", () => ctx.onTogglePin(todo));
+    li.querySelector(".priority-btn")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      window.PriorityUI?.openPopover({ mode: "todo", todoId: todo.id, anchorEl: e.currentTarget });
+    });
     li.querySelectorAll(".due-btn, .todo-due-pill").forEach((trigger) => {
       trigger.addEventListener("click", (e) => {
         e.stopPropagation();
+        window.PriorityUI?.closePopover();
         window.DatePickerUI?.openPopover({ mode: "todo", todoId: todo.id, anchorEl: trigger });
       });
     });

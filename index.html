@@ -436,6 +436,7 @@
               <div class="composer-footer" id="composer-footer">
                 <div class="composer-footer-left">
                   <div class="composer-due-wrap" id="composer-due-wrap"></div>
+                  <div class="composer-priority-wrap" id="composer-priority-wrap"></div>
                   <div class="composer-tags-chips" id="composer-tags-chips"></div>
                   <button class="composer-tag-btn" id="tag-pick-btn" title="Добавить тег к задаче" type="button">
                     <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
@@ -652,7 +653,7 @@
                       <div class="settings-row-info">
                         <div class="version-title-line">
                           <span class="settings-row-title">Версия приложения</span>
-                          <span class="version-pill" id="app-version-badge">v1.7.4</span>
+                          <span class="version-pill" id="app-version-badge">v1.8.0</span>
                           <button class="changelog-link-btn" id="open-changelog-btn" type="button">Что нового</button>
                         </div>
                         <span class="settings-row-desc" id="update-status-desc">Проверка обновлений выполняется автоматически</span>
@@ -869,7 +870,7 @@
           <p class="eyebrow" style="margin-bottom:4px">История версий</p>
           <h2 class="modal-title" style="text-align:left">Что нового</h2>
         </div>
-        <span class="version-pill" id="changelog-current-pill">v1.7.4</span>
+        <span class="version-pill" id="changelog-current-pill">v1.8.0</span>
       </div>
       <div class="changelog-list" id="changelog-list"></div>
       <button class="modal-close-btn" id="changelog-close-btn" type="button">Закрыть</button>
@@ -921,6 +922,9 @@
     </div>
   </div>
 
+  <!-- Плавающий поповер выбора приоритета задачи -->
+  <div class="priority-popover hidden" id="priority-popover" role="dialog" aria-label="Выбор приоритета задачи"></div>
+
   <!-- Плашка отмены удаления задачи (Undo) -->
   <div class="undo-toast hidden" id="undo-toast" role="status" aria-live="polite">
     <span class="undo-toast-text" id="undo-toast-text">Задача удалена</span>
@@ -965,6 +969,7 @@
   <script src="firebase.js"></script>
   <script src="js/history.js"></script>
   <script src="js/dates.js"></script>
+  <script src="js/priorities.js"></script>
   <script src="js/tags.js"></script>
   <script src="js/filters.js"></script>
   <script src="js/tag-ui.js"></script>
