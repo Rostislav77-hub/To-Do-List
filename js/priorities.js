@@ -65,7 +65,7 @@ window.PriorityService = (() => {
     if (!Array.isArray(list) || list.length <= 1) return list;
     if (status === "done") return list;
 
-    const todayKey = window.DateService?.getTodayKey?.() || null;
+    const todayKey = window.DateService?.todayKey?.() || null;
 
     return list.slice().sort((a, b) => {
       // Выполненные задачи в общем списке всегда ниже активных и не перемешиваются по приоритету
@@ -121,6 +121,9 @@ window.PriorityUI = (() => {
 
   function getCurrentValue() {
     if (!popoverState || !ctx) return null;
+    if (popoverState.mode === "custom") {
+      return window.PriorityService.normalize(popoverState.value);
+    }
     if (popoverState.mode === "composer") {
       return window.PriorityService.normalize(ctx.getComposerPriority?.());
     }
@@ -131,10 +134,12 @@ window.PriorityUI = (() => {
   function applyPriority(nextVal) {
     if (!popoverState || !ctx) return;
     const norm = window.PriorityService.normalize(nextVal);
-    const { mode, todoId } = popoverState;
+    const { mode, todoId, onSelect } = popoverState;
     closePopover();
 
-    if (mode === "composer") {
+    if (mode === "custom") {
+      onSelect?.(norm);
+    } else if (mode === "composer") {
       ctx.setComposerPriority?.(norm);
     } else if (todoId) {
       ctx.onUpdateTodoPriority?.(todoId, norm);
@@ -203,7 +208,7 @@ window.PriorityUI = (() => {
     });
   }
 
-  function openPopover({ mode, todoId = null, anchorEl }) {
+  function openPopover({ mode, todoId = null, anchorEl, value = null, onSelect = null }) {
     if (!popoverEl || !anchorEl) return;
 
     // Повторный клик по той же кнопке закрывает поповер
@@ -220,8 +225,9 @@ window.PriorityUI = (() => {
 
     window.TagUI?.closePopover();
     window.DatePickerUI?.closePopover();
+    window.BoardUI?.closeJumpPopover?.();
 
-    popoverState = { mode, todoId, anchorEl };
+    popoverState = { mode, todoId, anchorEl, value, onSelect };
     renderPopover();
     positionPopover(anchorEl);
   }

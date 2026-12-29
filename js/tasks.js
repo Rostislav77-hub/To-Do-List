@@ -107,6 +107,7 @@ window.TaskUI = (() => {
 
   let editingTitleId = null;
   let editingNoteId = null;
+  let lastTextTap = { id: null, time: 0 };
   let activeUndo = null; // { id, text, timer }
 
   const els = {};
@@ -116,6 +117,8 @@ window.TaskUI = (() => {
     created: `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><circle cx="5.5" cy="5.5" r="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 3v2.5l1.5 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`,
     done: `<svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M1.5 6l3 3 5-5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     flag: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 4h11l-1.8 4.5L15 13H4"/></svg>`,
+    tag: `<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M9 2H3a1 1 0 00-1 1v6l6 6 6-6-5-7z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5.5" cy="6.5" r="1" fill="currentColor"/></svg>`,
+    calendarOff: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2.5"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9.5" y1="13.5" x2="14.5" y2="18.5"/><line x1="14.5" y1="13.5" x2="9.5" y2="18.5"/></svg>`,
     flagFilled: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4"/><path d="M4 4h11l-1.8 4.5L15 13H4" fill="currentColor" fill-opacity="0.28"/></svg>`,
     pin: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>`,
     note: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>`,
@@ -270,7 +273,23 @@ window.TaskUI = (() => {
     el.style.height = Math.min(180, Math.max(36, el.scrollHeight)) + "px";
   }
 
+  function focusTitleInput(todoId) {
+    const inputEl = document.querySelector(`.todo-item[data-id="${CSS.escape(todoId)}"] .todo-inline-input`);
+    if (!inputEl) return null;
+    autoResizeTitleInput(inputEl);
+    inputEl.focus();
+    const end = inputEl.value.length;
+    try {
+      inputEl.setSelectionRange(end, end);
+    } catch (_) {
+      // ignore selection errors on older browsers
+    }
+    inputEl.scrollTop = inputEl.scrollHeight;
+    return inputEl;
+  }
+
   function startTitleEdit(todoId) {
+    if (editingTitleId === todoId) return;
     window.TagUI?.closePopover();
     window.DatePickerUI?.closePopover();
     window.PriorityUI?.closePopover();
@@ -278,14 +297,15 @@ window.TaskUI = (() => {
     editingTitleId = todoId;
     ctx?.onRequestRender();
 
+    // Синхронный фокус внутри жеста пользователя — чтобы на iOS сразу поднималась клавиатура
+    const el = focusTitleInput(todoId);
     requestAnimationFrame(() => {
-      const inputEl = document.querySelector(`.todo-item[data-id="${CSS.escape(todoId)}"] .todo-inline-input`);
-      if (inputEl) {
-        autoResizeTitleInput(inputEl);
-        inputEl.focus();
-        const end = inputEl.value.length;
-        inputEl.setSelectionRange(end, end);
-        inputEl.scrollTop = inputEl.scrollHeight;
+      const target = el && el.isConnected
+        ? el
+        : document.querySelector(`.todo-item[data-id="${CSS.escape(todoId)}"] .todo-inline-input`);
+      if (target) {
+        autoResizeTitleInput(target);
+        target.scrollTop = target.scrollHeight;
       }
     });
   }
@@ -320,13 +340,17 @@ window.TaskUI = (() => {
     expandedNotes.add(todoId);
     ctx?.onRequestRender();
 
-    requestAnimationFrame(() => {
-      const area = document.querySelector(`.todo-item[data-id="${CSS.escape(todoId)}"] .todo-note-textarea`);
-      if (area) {
-        autoResizeTextarea(area);
-        area.focus();
+    const area = document.querySelector(`.todo-item[data-id="${CSS.escape(todoId)}"] .todo-note-textarea`);
+    if (area) {
+      autoResizeTextarea(area);
+      area.focus();
+      try {
         area.setSelectionRange(area.value.length, area.value.length);
-      }
+      } catch (_) {}
+    }
+    requestAnimationFrame(() => {
+      const refreshed = document.querySelector(`.todo-item[data-id="${CSS.escape(todoId)}"] .todo-note-textarea`);
+      if (refreshed) autoResizeTextarea(refreshed);
     });
   }
 
@@ -547,9 +571,13 @@ window.TaskUI = (() => {
             <button class="todo-act-btn priority-btn ${prioVal ? `has-priority tone-${prioInfo.tone}` : ""}" title="${prioVal ? `Приоритет: ${prioInfo.label} (${prioInfo.code}) • изменить` : "Указать приоритет"}" type="button">
               ${prioVal ? ICONS.flagFilled : ICONS.flag}
             </button>
+            <button class="todo-act-btn tag-act-btn" title="Теги задачи" type="button">
+              ${ICONS.tag}
+            </button>
             <button class="todo-act-btn due-btn ${todo.due_date ? "has-due" : ""}" title="${todo.due_date ? "Изменить срок" : "Указать срок"}" type="button">
               ${ICONS.calendar}
             </button>
+            ${todo.due_date ? `<button class="todo-act-btn unschedule-btn" title="Убрать из предстоящих (снять срок)" type="button">${ICONS.calendarOff}</button>` : ""}
             <button class="todo-act-btn pin-btn ${todo.pinned ? "active" : ""}" title="${todo.pinned ? "Открепить" : "Закрепить наверху"}" type="button">
               ${ICONS.pin}
             </button>
@@ -574,12 +602,23 @@ window.TaskUI = (() => {
       e.stopPropagation();
       window.PriorityUI?.openPopover({ mode: "todo", todoId: todo.id, anchorEl: e.currentTarget });
     });
+    li.querySelector(".tag-act-btn")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      window.TagUI?.openPopover({ mode: "todo", todoId: todo.id, anchorEl: e.currentTarget });
+    });
     li.querySelectorAll(".due-btn, .todo-due-pill").forEach((trigger) => {
       trigger.addEventListener("click", (e) => {
         e.stopPropagation();
         window.PriorityUI?.closePopover();
         window.DatePickerUI?.openPopover({ mode: "todo", todoId: todo.id, anchorEl: trigger });
       });
+    });
+    li.querySelector(".unschedule-btn")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      window.DatePickerUI?.closePopover();
+      window.PriorityUI?.closePopover();
+      window.TagUI?.closePopover();
+      ctx.onUpdateTodo(todo.id, { due_date: null, updated_at: new Date().toISOString() });
     });
     li.querySelector(".note-btn").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -590,6 +629,28 @@ window.TaskUI = (() => {
 
     const textEl = li.querySelector(".todo-text");
     if (textEl) {
+      textEl.addEventListener("click", (e) => {
+        const isTouchLike = document.body.classList.contains("device-mobile") ||
+          window.matchMedia?.("(pointer: coarse)")?.matches;
+
+        if (isTouchLike) {
+          const now = Date.now();
+          if (lastTextTap.id === todo.id && now - lastTextTap.time <= 360) {
+            lastTextTap = { id: null, time: 0 };
+            e.stopPropagation();
+            startTitleEdit(todo.id);
+            return;
+          }
+          lastTextTap = { id: todo.id, time: now };
+        }
+
+        if (!li.closest(".board-col")) return;
+        const isClamped = textEl.scrollHeight > textEl.clientHeight + 2;
+        if (isClamped || li.classList.contains("is-text-expanded")) {
+          e.stopPropagation();
+          li.classList.toggle("is-text-expanded");
+        }
+      });
       textEl.addEventListener("dblclick", (e) => {
         e.stopPropagation();
         startTitleEdit(todo.id);

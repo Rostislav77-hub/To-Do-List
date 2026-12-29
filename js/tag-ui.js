@@ -218,6 +218,9 @@ window.TagUI = (() => {
   // ПЛАВАЮЩИЙ ПОПОВЕР ВЫБОРА ТЕГОВ
   // ==========================================
   function getPopoverSelectedIds() {
+    if (popoverState.mode === "custom") {
+      return Array.isArray(popoverState.getSelectedIds?.()) ? popoverState.getSelectedIds() : [];
+    }
     if (popoverState.mode === "composer") {
       return ctx.getComposerTagIds();
     }
@@ -350,9 +353,10 @@ window.TagUI = (() => {
     positionPopover();
   }
 
-  function openPopover({ mode, todoId = null, anchorEl }) {
+  function openPopover({ mode, todoId = null, anchorEl, getSelectedIds = null, onChange = null }) {
     window.DatePickerUI?.closePopover();
     window.PriorityUI?.closePopover();
+    window.BoardUI?.closeJumpPopover?.();
     if (
       popoverState.open &&
       popoverState.mode === mode &&
@@ -368,6 +372,8 @@ window.TagUI = (() => {
       mode,
       todoId,
       anchorEl,
+      getSelectedIds,
+      onChange,
       query: ""
     };
 
@@ -398,7 +404,9 @@ window.TagUI = (() => {
       next = [...current, tagId];
     }
 
-    if (popoverState.mode === "composer") {
+    if (popoverState.mode === "custom") {
+      popoverState.onChange?.(next);
+    } else if (popoverState.mode === "composer") {
       ctx.setComposerTagIds(next, true);
     } else if (popoverState.mode === "todo" && popoverState.todoId) {
       await ctx.onUpdateTodoTags(popoverState.todoId, next);
@@ -429,7 +437,9 @@ window.TagUI = (() => {
       const current = getPopoverSelectedIds();
       if (current.length < window.TagService.MAX_TAGS_PER_TODO && !current.includes(created.id)) {
         const next = [...current, created.id];
-        if (popoverState.mode === "composer") {
+        if (popoverState.mode === "custom") {
+          popoverState.onChange?.(next);
+        } else if (popoverState.mode === "composer") {
           ctx.setComposerTagIds(next, true);
         } else if (popoverState.mode === "todo" && popoverState.todoId) {
           await ctx.onUpdateTodoTags(popoverState.todoId, next);
@@ -994,7 +1004,9 @@ window.TagUI = (() => {
     els.popoverCreateRow?.addEventListener("click", () => quickCreateFromPopover());
 
     els.popoverClearBtn?.addEventListener("click", async () => {
-      if (popoverState.mode === "composer") {
+      if (popoverState.mode === "custom") {
+        popoverState.onChange?.([]);
+      } else if (popoverState.mode === "composer") {
         ctx.setComposerTagIds([], true);
       } else if (popoverState.mode === "todo" && popoverState.todoId) {
         await ctx.onUpdateTodoTags(popoverState.todoId, []);

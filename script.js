@@ -467,6 +467,7 @@ function showPage(page, { skipHistory = false } = {}) {
   }
   updateFilterUI();
   syncTagViews();
+  window.BoardUI?.syncControlsUI(filterState.status);
   if (!skipHistory) {
     window.HistoryManager?.push();
   }
@@ -736,6 +737,7 @@ function showAuth() {
   window.DatePickerUI?.closePopover();
   window.PriorityUI?.closePopover();
   window.TaskUI.resetState();
+  window.BoardUI?.resetState();
   window.TagUI.renderComposerButton();
   window.DatePickerUI?.renderComposerDueButton();
   window.PriorityUI?.renderComposerButton();
@@ -1438,27 +1440,40 @@ function updateComposerSubmitState() {
   ComposerPlaceholder.onInput();
 }
 
-async function insertTodo(rawText) {
+async function insertTodo(rawText, options = {}) {
   const prioExtracted = window.PriorityService
     ? window.PriorityService.extractFromText(rawText)
     : { cleanText: rawText, priority: null };
   const { cleanText, matchedTagIds } = window.TagService.extractHashtags(prioExtracted.cleanText, tags);
 
+  const isBoardQuickAdd = Boolean(options && options.fromBoard);
+  const explicitBoardTags = Array.isArray(options.tagIds) ? options.tagIds : [];
+  const inheritedBoardTags = filterState.untaggedOnly ? [] : filterState.tagIds;
+  const baseTagIds = isBoardQuickAdd
+    ? (explicitBoardTags.length ? explicitBoardTags : inheritedBoardTags)
+    : composerTagIds;
+
   const combinedIds = [];
-  for (const id of [...composerTagIds, ...matchedTagIds]) {
+  for (const id of [...baseTagIds, ...matchedTagIds]) {
     if (!combinedIds.includes(id) && combinedIds.length < window.TagService.MAX_TAGS_PER_TODO) {
       combinedIds.push(id);
     }
   }
 
-  const dueToAttach = composerDueDate || null;
-  const priorityToAttach = composerPriority ?? prioExtracted.priority ?? null;
+  const dueToAttach = isBoardQuickAdd
+    ? (options.dueDate || null)
+    : (composerDueDate || null);
+  const priorityToAttach = isBoardQuickAdd
+    ? (options.priority ?? prioExtracted.priority ?? null)
+    : (composerPriority ?? prioExtracted.priority ?? null);
 
-  // После отправки возвращаем автонаследование активного фильтра (тег и срок) и сбрасываем приоритет
-  composerPriority = null;
-  syncComposerInheritedTags(true);
-  syncComposerInheritedDue(true);
-  window.PriorityUI?.renderComposerButton();
+  if (!isBoardQuickAdd) {
+    // После отправки возвращаем автонаследование активного фильтра (тег и срок) и сбрасываем приоритет
+    composerPriority = null;
+    syncComposerInheritedTags(true);
+    syncComposerInheritedDue(true);
+    window.PriorityUI?.renderComposerButton();
+  }
 
   const created = await DataStore.createTodo(cleanText, combinedIds, dueToAttach, priorityToAttach, isGuest, currentUser?.uid);
   if (created?.id) {
@@ -1515,6 +1530,23 @@ function render() {
 
   clearBtn.disabled = stats.done === 0;
   footerMsg.textContent = stats.total ? `${stats.done} из ${stats.total} выполнено` : "";
+
+  document.body.classList.toggle("status-upcoming", filterState.status === "upcoming");
+  document.body.classList.toggle("status-today", filterState.status === "today");
+
+  const isBoardMode = Boolean(window.BoardUI?.isBoardActive(filterState.status));
+  window.BoardUI?.syncControlsUI(filterState.status);
+
+  if (isBoardMode) {
+    list.classList.add("hidden");
+    if (list.children.length > 0) list.innerHTML = "";
+    window.BoardUI.renderBoard(visible, stats.validIdSet);
+    window.TaskUI.syncScrollShadow();
+    return;
+  }
+
+  window.BoardUI?.hideBoard();
+  list.classList.remove("hidden");
 
   if (visible.length === 0) {
     list.classList.add("is-empty");
@@ -1656,6 +1688,8 @@ async function clearDone() {
 }
 
 function updateFilterUI() {
+  document.body.classList.toggle("status-upcoming", filterState.status === "upcoming");
+  document.body.classList.toggle("status-today", filterState.status === "today");
   filterBtns.forEach(b => {
     const isDesktopSidebarBtn = b.classList.contains("sidebar-item");
     const shouldBeActive = b.dataset.filter === filterState.status && (!isDesktopSidebarBtn || activePage === "tasks");
@@ -1743,6 +1777,8 @@ document.addEventListener("keydown", (e) => {
     window.TagUI.closeHashtagSuggest();
     window.DatePickerUI?.closePopover();
     window.PriorityUI?.closePopover();
+    window.BoardUI?.closeJumpPopover();
+    window.BoardUI?.closeInlineAdd(true);
     if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
       collapseComposer(false);
     }
@@ -1762,7 +1798,11 @@ document.addEventListener("keydown", (e) => {
     if (e.code === "KeyN") {
       e.preventDefault();
       if (activePage !== "tasks") showPage("tasks");
-      expandComposer(true);
+      if (window.BoardUI?.isBoardActive(filterState.status)) {
+        window.BoardUI.openTodayQuickAdd();
+      } else {
+        expandComposer(true);
+      }
       return;
     }
   }
@@ -1893,6 +1933,29 @@ window.PriorityUI?.init({
   }
 });
 
+// Подключение модуля доски по дням (BoardUI)
+window.BoardUI?.init({
+  getStatus: () => filterState.status,
+  getActivePage: () => activePage,
+  getTodos: () => todos,
+  getTags: () => tags,
+  onRequestRender: () => render(),
+  onQuickAddTodo: async (rawText, dateKey, extra = {}) => {
+    await insertTodo(rawText, {
+      fromBoard: true,
+      dueDate: dateKey,
+      priority: extra.priority ?? null,
+      tagIds: extra.tagIds || []
+    });
+  },
+  onMoveTodoToDate: async (todoId, dateKey) => {
+    await updateTodoFields(todoId, {
+      due_date: dateKey || null,
+      updated_at: new Date().toISOString()
+    });
+  }
+});
+
 // Подключение модуля навигации для боковых кнопок мыши (Mouse4/Mouse5) и свайпа «Назад»
 function getActiveHistoryModal() {
   if (!document.getElementById("changelog-modal")?.classList.contains("hidden")) {
@@ -1927,6 +1990,8 @@ window.HistoryManager.init({
     window.TagUI.closeHashtagSuggest();
     window.DatePickerUI?.closePopover();
     window.PriorityUI?.closePopover();
+    window.BoardUI?.closeJumpPopover();
+    window.BoardUI?.closeInlineAdd(false);
     window.TaskUI.cancelActiveEdit();
     if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
       collapseComposer(false);
@@ -2053,8 +2118,20 @@ window.TagUI.init({
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.8.0",
+  FALLBACK_VERSION: "1.9.0",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.9.0",
+      date: "28.12.2026",
+      title: "Доска «Предстоящие» по дням и Drag & Drop",
+      items: [
+        "В разделе «Предстоящие» добавлена открытая доска по дням в стиле Todoist с переключателем «Список / Доска».",
+        "Верхняя панель доски включает выбор месяца/даты с мини-календарём, блок навигации «‹ Сегодня ›» и свободную прокрутку вперёд на недели и месяцы.",
+        "Добавлено перетаскивание задач мышкой между днями (Drag & Drop) на ПК — дата срока обновляется автоматически.",
+        "На карточках в «Предстоящих» и «Сегодня» появилась кнопка снятия срока — задача убирается из расписания в 1 клик, оставаясь в «Активных».",
+        "Быстрое добавление задачи внутри колонки поддерживает кнопки приоритета (P1–P3) и тегов, а также живые подсказки при вводе # и !."
+      ]
+    },
     {
       version: "1.8.0",
       date: "26.12.2026",

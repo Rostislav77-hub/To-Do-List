@@ -414,3 +414,83 @@ body.device-mobile .undo-toast-text {
   flex: 1;
   max-width: none;
 }
+
+/* Доска по дням на телефоне: открытые колонки и плавный свайп со scroll-snap */
+body.device-mobile .upcoming-view-bar {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+body.device-mobile .upcoming-bar-right {
+  width: 100%;
+  justify-content: space-between;
+}
+
+body.device-mobile .board-month-trigger {
+  font-size: 0.92rem;
+  padding-left: 0;
+}
+
+body.device-mobile .upcoming-board-track {
+  margin: 0 -14px;
+  padding: 2px 14px 14px;
+  gap: 14px;
+  min-height: 0;
+  scroll-behavior: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 14px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+body.device-mobile .upcoming-board-track::-webkit-scrollbar {
+  display: none;
+}
+
+body.device-mobile .board-col {
+  flex: 0 0 85%;
+  width: 85%;
+  min-height: 0;
+  padding: 6px 2px 10px;
+  border: none;
+  scroll-snap-align: start;
+}
+
+body.device-mobile .board-more-col {
+  flex: 0 0 72%;
+  width: 72%;
+  scroll-snap-align: start;
+}
+
+/* На телефоне панель действий карточки на доске всегда чётко видна и комфортна под палец */
+body.device-mobile .upcoming-board .board-col .todo-item .todo-actions {
+  opacity: 1;
+  gap: 2px;
+  padding-top: 7px;
+}
+
+body.device-mobile .upcoming-board .board-col .todo-item .todo-act-btn {
+  width: 29px;
+  height: 29px;
+}
+
+/* Полностью исключаем залипающую подсветку кнопки «+ Добавить задачу» в iOS Safari */
+body.device-mobile .board-add-trigger,
+body.device-mobile .board-add-trigger:hover,
+body.device-mobile .board-add-trigger:focus,
+body.device-mobile .board-add-trigger:focus-visible,
+body.device-mobile .board-add-trigger:active {
+  background: transparent !important;
+  color: var(--muted) !important;
+  box-shadow: none !important;
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+body.device-mobile .board-quick-input,
+body.device-mobile .todo-inline-input,
+body.device-mobile .todo-note-textarea {
+  font-size: 16px;
+}

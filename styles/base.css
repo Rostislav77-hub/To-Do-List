@@ -1130,6 +1130,7 @@ header h1 span {
   font-weight: 450;
   line-height: 1.44;
   word-break: break-word;
+  touch-action: manipulation;
   transition: color 0.18s;
 }
 
@@ -3928,5 +3929,935 @@ header h1 span {
 .priority-opt-check {
   display: inline-flex;
   align-items: center;
+  color: var(--accent);
+}
+
+/* =========================================
+   КОНТЕКСТНЫЕ КНОПКИ КАРТОЧЕК (СНЯТИЕ СРОКА + ТЕГИ НА ДОСКЕ)
+   ========================================= */
+
+.todo-act-btn.tag-act-btn {
+  display: none;
+}
+
+.todo-act-btn.unschedule-btn {
+  display: none;
+}
+
+body.status-upcoming .todo-act-btn.unschedule-btn,
+body.status-today .todo-act-btn.unschedule-btn {
+  display: inline-flex;
+}
+
+.todo-act-btn.unschedule-btn:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
+/* =========================================
+   ДОСКА ПО ДНЯМ В «ПРЕДСТОЯЩИХ» (СТИЛЬ TODOIST)
+   ========================================= */
+
+/* В режиме доски освобождаем верхнюю область от дублирующего композера и статов */
+body.is-board-view #task-composer,
+body.is-board-view .tasks-header .stats {
+  display: none;
+}
+
+body.is-board-view .tasks-header {
+  margin-bottom: 10px;
+}
+
+.upcoming-view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 68%, transparent);
+}
+
+.upcoming-bar-left,
+.upcoming-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.upcoming-bar-right {
+  margin-left: auto;
+}
+
+/* Кнопка выбора месяца и даты слева */
+.board-month-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px 0 4px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.96rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.board-month-trigger svg {
+  color: var(--muted);
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.board-month-trigger:hover,
+.board-month-trigger.is-open {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.board-month-trigger.is-open svg {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+
+/* Единый блок навигации < | Сегодня | > */
+.board-nav-controls {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.board-nav-arrow,
+.board-nav-today {
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.board-nav-arrow {
+  width: 30px;
+  color: var(--muted);
+}
+
+.board-nav-arrow:hover:not(:disabled) {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.board-nav-arrow:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.board-nav-today {
+  padding: 0 12px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--muted);
+  border-left: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.board-nav-today:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.board-nav-today.is-away {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* Переключатель Список / Доска */
+.upcoming-view-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.upcoming-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.upcoming-view-btn:hover {
+  color: var(--text);
+}
+
+.upcoming-view-btn.active {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.upcoming-view-btn.active svg {
+  color: var(--accent);
+}
+
+/* Поповер выбора месяца и даты для доски */
+.board-jump-popover {
+  position: fixed;
+  z-index: 266;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+  padding-bottom: 6px;
+  animation: popoverFade 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme="light"] .board-jump-popover {
+  box-shadow: 0 14px 36px rgba(15, 14, 23, 0.14);
+}
+
+.board-jump-shortcuts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 8px;
+}
+
+.board-jump-chip {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.77rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.board-jump-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.board-jump-popover .date-cal-day.is-disabled {
+  opacity: 0.28;
+  cursor: default;
+  pointer-events: none;
+}
+
+.board-jump-popover .date-cal-day.has-dot {
+  position: relative;
+}
+
+.board-jump-popover .date-cal-day.has-dot::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Расширяем рабочую зону на ПК при активной доске — помещается 4–5 колонок */
+body.device-desktop.is-board-view #page-tasks {
+  max-width: min(1380px, 100%) !important;
+}
+
+body.device-desktop.is-board-view .tasks-app {
+  max-width: 100% !important;
+}
+
+.upcoming-board {
+  width: 100%;
+}
+
+.upcoming-board-track {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 260px;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 4px 4px 18px;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.upcoming-board-track::-webkit-scrollbar {
+  height: 7px;
+}
+
+.upcoming-board-track::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.upcoming-board-track::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--border) 88%, transparent);
+  border-radius: 999px;
+}
+
+/* Открытая колонка без тяжёлой коробки (фиксированная геометрия — 0 сдвига при Drag & Drop) */
+.board-col {
+  flex: 0 0 288px;
+  width: 288px;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  padding: 10px 10px 12px;
+  margin: 0;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+/* Рамка целевой колонки при перетаскивании: компактная для пустого дня (~1 позиция задачи) и по контенту для заполненного */
+.board-col.is-drop-target {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 58%, transparent);
+}
+
+.board-col:not(.has-tasks).is-drop-target .board-col-body {
+  min-height: 50px;
+}
+
+.board-col-head {
+  padding: 0 2px 9px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+}
+
+.board-col.is-today .board-col-head {
+  border-bottom-color: color-mix(in srgb, var(--green) 50%, var(--border));
+}
+
+.board-col.is-overdue .board-col-head {
+  border-bottom-color: color-mix(in srgb, var(--accent2) 55%, var(--border));
+}
+
+.board-col-head-line {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.board-col-title {
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.board-col.is-today .board-col-title {
+  color: var(--green);
+}
+
+.board-col.is-overdue .board-col-title {
+  color: var(--accent2);
+}
+
+.board-col.is-weekend .board-col-title {
+  color: color-mix(in srgb, var(--text) 82%, var(--muted));
+}
+
+.board-col-count {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-col.is-overdue .board-col-count {
+  color: var(--accent2);
+}
+
+.board-col-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.board-col-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.board-col-list:empty {
+  display: none;
+}
+
+/* =========================================
+   КОМПАКТНЫЕ КАРТОЧКИ НА ДОСКЕ (ЕДИНЫЙ TaskUI)
+   ========================================= */
+.board-col .todo-item {
+  padding: 10px 12px;
+  gap: 10px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+:root[data-theme="light"] .board-col .todo-item {
+  box-shadow: 0 2px 8px rgba(15, 14, 23, 0.05);
+}
+
+body.device-desktop .board-col .todo-item:not(.is-editing) {
+  cursor: grab;
+}
+
+body.device-desktop .board-col .todo-item.is-dragging {
+  opacity: 0.42;
+  cursor: grabbing;
+}
+
+.board-col .todo-item:hover {
+  border-color: color-mix(in srgb, var(--border) 100%, var(--accent) 26%);
+}
+
+.board-col .todo-body {
+  gap: 6px;
+}
+
+.board-col .todo-text {
+  font-size: 0.86rem;
+  line-height: 1.38;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.board-col .todo-item.is-text-expanded .todo-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+/* На доске убираем дату создания и дублирующий бейдж дня, чтобы карточки были чистыми */
+.board-col .todo-date {
+  display: none;
+}
+
+.board-col[data-col-kind="day"] .todo-due-pill {
+  display: none;
+}
+
+.board-col .add-tag-to-item {
+  display: none;
+}
+
+.board-col .todo-act-btn.tag-act-btn {
+  display: inline-flex;
+}
+
+.board-col .todo-tags-row:not(:has(.item-tag-pill)) {
+  display: none;
+}
+
+.board-col .todo-meta:not(:has(.todo-note-badge, .todo-due-pill)) {
+  display: none;
+}
+
+.board-col[data-col-kind="day"] .todo-meta:not(:has(.todo-note-badge)) {
+  display: none;
+}
+
+.board-col .todo-bottom-row {
+  gap: 5px;
+}
+
+.board-col .todo-bottom-left:not(:has(.item-tag-pill, .todo-note-badge, .todo-due-pill)) {
+  display: none;
+}
+
+.board-col[data-col-kind="day"] .todo-bottom-left:not(:has(.item-tag-pill, .todo-note-badge)) {
+  display: none;
+}
+
+/* Закреплённая нижняя панель действий на всю ширину карточки доски (без выхода за край и без перебивания desktop.css) */
+.upcoming-board .board-col .todo-item .todo-bottom-row,
+body.device-desktop .upcoming-board .board-col .todo-item .todo-bottom-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.upcoming-board .board-col .todo-item .todo-actions,
+body.device-desktop .upcoming-board .board-col .todo-item .todo-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin-left: -30px;
+  width: calc(100% + 30px);
+  box-sizing: border-box;
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 52%, transparent);
+  opacity: 1;
+}
+
+.upcoming-board .board-col .todo-item .todo-actions .del-btn,
+body.device-desktop .upcoming-board .board-col .todo-item .todo-actions .del-btn {
+  margin-left: auto;
+}
+
+.upcoming-board .board-col .todo-item .todo-act-btn,
+body.device-desktop .upcoming-board .board-col .todo-item .todo-act-btn {
+  width: 25px;
+  height: 25px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.upcoming-board .board-col .todo-item .todo-actions-sep,
+body.device-desktop .upcoming-board .board-col .todo-item .todo-actions-sep {
+  margin: 0 4px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+/* Неактивные иконки спокойные, активные (флаг/срок/пин/заметка) сразу чёткие, а при наведении на карточку строка оживает */
+body.device-desktop .upcoming-board .board-col .todo-item:not(.is-editing) .todo-act-btn:not(.has-priority):not(.has-due):not(.active):not(.has-note) {
+  color: color-mix(in srgb, var(--muted) 64%, transparent);
+}
+
+body.device-desktop .upcoming-board .board-col .todo-item:not(.is-editing):hover .todo-act-btn:not(.has-priority):not(.has-due):not(.active):not(.has-note),
+body.device-desktop .upcoming-board .board-col .todo-item:not(.is-editing):focus-within .todo-act-btn:not(.has-priority):not(.has-due):not(.active):not(.has-note) {
+  color: var(--muted);
+}
+
+.upcoming-board .board-col .todo-item.is-editing .todo-actions,
+body.device-desktop .upcoming-board .board-col .todo-item.is-editing .todo-actions {
+  display: none;
+}
+
+/* Полноширинное вертикальное редактирование названия в карточке доски */
+.board-col .todo-inline-edit {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+
+.board-col .todo-inline-input {
+  width: 100%;
+  min-height: 54px;
+  max-height: 220px;
+  padding: 8px 10px;
+  font-size: 0.87rem;
+  line-height: 1.42;
+}
+
+.board-col .todo-inline-edit-btns {
+  justify-content: flex-end;
+  padding-top: 0;
+  gap: 6px;
+}
+
+.board-col .todo-inline-save,
+.board-col .todo-inline-cancel {
+  width: 34px;
+  height: 30px;
+}
+
+/* =========================================
+   КНОПКА «+ ДОБАВИТЬ ЗАДАЧУ» И ФОРМА В КОЛОНКЕ
+   ========================================= */
+.board-col-footer {
+  margin-top: 8px;
+}
+
+.board-add-trigger {
+  width: 100%;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.board-add-trigger svg {
+  color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body.device-desktop .board-add-trigger:hover {
+    background: color-mix(in srgb, var(--surface) 75%, transparent);
+    color: var(--text);
+  }
+}
+
+.board-add-trigger:active {
+  opacity: 0.68;
+}
+
+.board-quick-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.board-quick-input {
+  width: 100%;
+  min-height: 40px;
+  max-height: 130px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  resize: none;
+  outline: none;
+}
+
+.board-quick-input::placeholder {
+  color: var(--muted);
+  opacity: 0.72;
+}
+
+/* Живые подсказки в стиле поисковика при вводе # или ! */
+.board-quick-suggest {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 9px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.board-suggest-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.79rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.board-suggest-item:hover,
+.board-suggest-item.is-active {
+  background: var(--surface);
+}
+
+.board-suggest-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.board-suggest-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.board-suggest-item.tone-p1 .board-suggest-icon { color: var(--prio-1); }
+.board-suggest-item.tone-p2 .board-suggest-icon { color: var(--prio-2); }
+.board-suggest-item.tone-p3 .board-suggest-icon { color: var(--prio-3); }
+
+.board-suggest-code {
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.board-suggest-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Панель кнопок Приоритет + Тег внутри формы колонки */
+.board-quick-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.board-quick-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.73rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.board-quick-tool-btn:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+
+.board-quick-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 25px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  font-size: 0.73rem;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.board-quick-chip.tone-p1 {
+  color: var(--prio-1);
+  background: color-mix(in srgb, var(--prio-1) 13%, transparent);
+  border-color: color-mix(in srgb, var(--prio-1) 38%, transparent);
+}
+
+.board-quick-chip.tone-p2 {
+  color: var(--prio-2);
+  background: color-mix(in srgb, var(--prio-2) 13%, transparent);
+  border-color: color-mix(in srgb, var(--prio-2) 38%, transparent);
+}
+
+.board-quick-chip.tone-p3 {
+  color: var(--prio-3);
+  background: color-mix(in srgb, var(--prio-3) 13%, transparent);
+  border-color: color-mix(in srgb, var(--prio-3) 36%, transparent);
+}
+
+.board-quick-chip-main,
+.board-quick-chip-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+  font-family: "DM Sans", sans-serif;
+  font-size: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+
+.board-quick-chip-main {
+  padding: 0 5px 0 7px;
+}
+
+.board-quick-chip-clear {
+  padding: 0 6px 0 3px;
+  opacity: 0.72;
+}
+
+.board-quick-chip-clear:hover {
+  opacity: 1;
+}
+
+.board-quick-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 6px 0 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--tag-c, var(--accent)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tag-c, var(--accent)) 38%, transparent);
+  color: var(--text);
+  font-size: 0.73rem;
+  font-weight: 500;
+}
+
+.board-quick-tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tag-c, var(--accent));
+}
+
+.board-quick-tag-rm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px;
+}
+
+.board-quick-tag-rm:hover {
+  color: var(--text);
+}
+
+.board-quick-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.board-quick-cancel,
+.board-quick-submit {
+  height: 29px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.board-quick-cancel {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+.board-quick-cancel:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.board-quick-submit {
+  border: none;
+  background: var(--accent);
+  color: #0f0e17;
+}
+
+.board-quick-submit:hover {
+  opacity: 0.92;
+}
+
+/* Финальная утилитарная колонка «+ Ещё 7 дней» */
+.board-more-col {
+  flex: 0 0 196px;
+  width: 196px;
+  padding-top: 32px;
+}
+
+.board-more-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 14px;
+  border-radius: 14px;
+  border: 1px dashed color-mix(in srgb, var(--border) 82%, transparent);
+  text-align: center;
+}
+
+.board-more-hint {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.board-more-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.board-more-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.board-more-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.board-more-jump {
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.75rem;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.board-more-jump:hover {
   color: var(--accent);
 }
