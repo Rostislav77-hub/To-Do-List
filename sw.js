@@ -1,4 +1,4 @@
-const CACHE = 'todo-v35';
+const CACHE = 'todo-v41';
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const APP_SHELL = [
   './js/filters.js',
   './js/tag-ui.js',
   './js/tasks.js',
+  './js/board.js',
   './script.js',
   './firebase.js',
   './manifest.json'
