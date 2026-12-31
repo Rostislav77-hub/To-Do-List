@@ -20,11 +20,14 @@ window.BoardUI = (() => {
   const FLAG_FILLED_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h11l-1.8 4.5L15 13H4" fill="currentColor" fill-opacity="0.28"/></svg>`;
   const TAG_SVG = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9 2H3a1 1 0 00-1 1v6l6 6 6-6-5-7z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5.5" cy="6.5" r="1" fill="currentColor"/></svg>`;
   const CLEAR_SVG = `<svg width="10" height="10" viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M3 3l9 9M12 3l-9 9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
+  const MONTHS_SHORT = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
+  const HOLIDAY_DOT_HTML = `<span class="holiday-dot" aria-hidden="true"></span>`;
 
   let ctx = null;
-  let mode = readSavedMode(); // "board" | "list"
+  let mode = readSavedMode(); // "board" | "list" | "month"
   let windowStartKey = null; // YYYY-MM-DD (по умолчанию сегодня)
   let daysCount = BASE_DAYS;
+  let needsInitialScroll = true;
 
   // Состояние открытой мини-формы быстрого добавления в колонке
   let activeAddDateKey = null;
@@ -58,7 +61,7 @@ window.BoardUI = (() => {
   function readSavedMode() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === "list" || saved === "board") return saved;
+      if (saved === "list" || saved === "board" || saved === "month") return saved;
     } catch (_) {
       // ignore storage errors
     }
@@ -101,6 +104,12 @@ window.BoardUI = (() => {
     return d;
   }
 
+  function getCurrentWeekStartKey() {
+    const today = getTodayDate();
+    const offsetFromMon = (today.getDay() + 6) % 7; // Пн = 0, Вс = 6
+    return toDateKey(addDays(today, -offsetFromMon));
+  }
+
   function ensureWindowStart() {
     const todayKey = getTodayKey();
     if (!windowStartKey || windowStartKey < todayKey) {
@@ -117,15 +126,22 @@ window.BoardUI = (() => {
     return status === "upcoming" && mode === "board";
   }
 
+  function isMonthActive(status) {
+    return status === "upcoming" && mode === "month";
+  }
+
   function setMode(nextMode, silent = false) {
-    const clean = nextMode === "list" ? "list" : "board";
+    const clean = (nextMode === "list" || nextMode === "month") ? nextMode : "board";
     if (clean === mode && !silent) return;
     mode = clean;
     saveMode(clean);
     if (clean !== "board") {
       activeAddDateKey = null;
-      closeJumpPopover();
     }
+    if (clean !== "month") {
+      window.CalendarUI?.closeQuickAdd?.(false);
+    }
+    closeJumpPopover();
     syncControlsUI();
     if (!silent) {
       ctx?.onRequestRender?.();
@@ -137,11 +153,15 @@ window.BoardUI = (() => {
     const isTasksPage = ctx?.getActivePage ? ctx.getActivePage() === "tasks" : true;
     const isUpcoming = isTasksPage && currentStatus === "upcoming";
     const boardOn = isUpcoming && mode === "board";
+    const monthOn = isUpcoming && mode === "month";
+    const visualOn = boardOn || monthOn;
 
     viewBarEl?.classList.toggle("hidden", !isUpcoming);
-    navControlsEl?.classList.toggle("hidden", !boardOn);
-    monthTriggerBtn?.classList.toggle("hidden", !boardOn);
+    navControlsEl?.classList.toggle("hidden", !visualOn);
+    monthTriggerBtn?.classList.toggle("hidden", !visualOn);
+    document.getElementById("cal-side-toggle")?.classList.toggle("hidden", !monthOn);
     document.body.classList.toggle("is-board-view", boardOn);
+    document.body.classList.toggle("is-month-view", monthOn);
 
     modeBtns.forEach((btn) => {
       const active = btn.dataset.upcomingView === mode;
@@ -150,12 +170,27 @@ window.BoardUI = (() => {
     });
   }
 
+  function updateNavState({ label, prevDisabled = false, isViewingToday = true } = {}) {
+    if (monthLabelEl && typeof label === "string") {
+      monthLabelEl.textContent = label;
+    }
+    if (scrollPrevBtn) {
+      scrollPrevBtn.disabled = Boolean(prevDisabled);
+    }
+    if (scrollNextBtn) {
+      scrollNextBtn.disabled = false;
+    }
+    if (jumpTodayBtn) {
+      jumpTodayBtn.classList.toggle("is-away", !isViewingToday);
+    }
+  }
+
   // ==========================================
   // НАВИГАЦИЯ ПО ВРЕМЕНИ (< | СЕГОДНЯ | > И ВЫБОР МЕСЯЦА)
   // ==========================================
   function updateVisibleMonthLabel() {
     if (!monthLabelEl || !trackEl) return;
-    const dayCols = Array.from(trackEl.querySelectorAll('.board-col[data-col-kind="day"]'));
+    const dayCols = Array.from(trackEl.querySelectorAll('.board-col[data-col-kind="day"], .board-col[data-col-kind="past-day"]'));
     if (!dayCols.length) {
       const d = parseDateKey(ensureWindowStart());
       monthLabelEl.textContent = `${MONTHS_NOM[d.getMonth()]} ${d.getFullYear()}`;
@@ -250,9 +285,15 @@ window.BoardUI = (() => {
   }
 
   function jumpToDate(targetKey) {
-    const todayKey = getTodayKey();
-    const safeKey = !targetKey || targetKey < todayKey ? todayKey : targetKey;
     closeJumpPopover();
+    if (mode === "month") {
+      window.CalendarUI?.jumpToDate?.(targetKey);
+      return;
+    }
+
+    const todayKey = getTodayKey();
+    const weekStartKey = getCurrentWeekStartKey();
+    const safeKey = !targetKey || targetKey < weekStartKey ? todayKey : targetKey;
 
     // Если дата уже в текущем окне — просто плавно прокручиваем к ней
     const existingCol = trackEl?.querySelector(`.board-col[data-date="${CSS.escape(safeKey)}"]`);
@@ -261,8 +302,32 @@ window.BoardUI = (() => {
       return;
     }
 
-    windowStartKey = safeKey;
+    windowStartKey = safeKey < todayKey ? todayKey : safeKey;
+    needsInitialScroll = false;
     daysCount = BASE_DAYS;
+    ctx?.onRequestRender?.();
+    requestAnimationFrame(() => {
+      const col = trackEl?.querySelector(`.board-col[data-date="${CSS.escape(safeKey)}"]`);
+      if (col && trackEl) {
+        trackEl.scrollTo({ left: Math.max(0, col.offsetLeft - 4), behavior: "smooth" });
+      } else {
+        trackEl?.scrollTo({ left: 0, behavior: "smooth" });
+      }
+    });
+  }
+
+  function openDateInBoard(targetKey) {
+    const todayKey = getTodayKey();
+    const weekStartKey = getCurrentWeekStartKey();
+    const safeKey = !targetKey || targetKey < weekStartKey ? todayKey : targetKey;
+    mode = "board";
+    saveMode("board");
+    window.CalendarUI?.closeQuickAdd?.(false);
+    closeJumpPopover();
+    windowStartKey = safeKey < todayKey ? todayKey : safeKey;
+    daysCount = BASE_DAYS;
+    needsInitialScroll = false;
+    syncControlsUI();
     ctx?.onRequestRender?.();
     requestAnimationFrame(() => {
       const col = trackEl?.querySelector(`.board-col[data-date="${CSS.escape(safeKey)}"]`);
@@ -329,8 +394,91 @@ window.BoardUI = (() => {
     jumpPopoverEl.style.visibility = "visible";
   }
 
+  function renderMonthYearPicker() {
+    if (!jumpPopoverEl) return;
+    const today = getTodayDate();
+    const curYear = today.getFullYear();
+    const curMonth = today.getMonth();
+    const viewState = window.CalendarUI?.getViewMonthYear?.() || { year: curYear, month: curMonth };
+
+    // Месяцы выбранного года, в которых есть активные задачи
+    const monthsWithTasks = new Set();
+    const yearPrefix = `${jumpCalYear}-`;
+    (ctx?.getTodos?.() || []).forEach((t) => {
+      if (!t.done && t.due_date && t.due_date.startsWith(yearPrefix)) {
+        const mIdx = Number(t.due_date.slice(5, 7)) - 1;
+        if (mIdx >= 0 && mIdx <= 11) monthsWithTasks.add(mIdx);
+      }
+    });
+
+    const gridHtml = MONTHS_SHORT.map((label, mIdx) => {
+      const isCurrentReal = jumpCalYear === curYear && mIdx === curMonth;
+      const isActiveView = jumpCalYear === viewState.year && mIdx === viewState.month;
+      const hasDot = monthsWithTasks.has(mIdx);
+      return `
+        <button
+          class="month-pick-btn ${isCurrentReal ? "is-today" : ""} ${isActiveView ? "is-selected" : ""} ${hasDot ? "has-dot" : ""}"
+          data-pick-month="${mIdx}"
+          type="button"
+        >${label}</button>
+      `;
+    }).join("");
+
+    const isViewingCurrentMonth = viewState.year === curYear && viewState.month === curMonth;
+
+    jumpPopoverEl.innerHTML = `
+      <div class="date-cal-head month-pick-head">
+        <button class="date-cal-nav" id="board-jump-prev-year" type="button" aria-label="Предыдущий год">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span class="date-cal-month">${jumpCalYear}</span>
+        <button class="date-cal-nav" id="board-jump-next-year" type="button" aria-label="Следующий год">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+      <div class="month-pick-grid">${gridHtml}</div>
+      ${isViewingCurrentMonth ? "" : `
+        <div class="date-popover-divider"></div>
+        <div class="month-pick-foot">
+          <button class="month-pick-today" id="board-jump-cur-month" type="button">Текущий месяц</button>
+        </div>
+      `}
+    `;
+
+    jumpPopoverEl.querySelector("#board-jump-prev-year")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      jumpCalYear -= 1;
+      renderMonthYearPicker();
+    });
+
+    jumpPopoverEl.querySelector("#board-jump-next-year")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      jumpCalYear += 1;
+      renderMonthYearPicker();
+    });
+
+    jumpPopoverEl.querySelector("#board-jump-cur-month")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeJumpPopover();
+      window.CalendarUI?.goToToday?.();
+    });
+
+    jumpPopoverEl.querySelectorAll("[data-pick-month]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const mIdx = Number(btn.dataset.pickMonth);
+        closeJumpPopover();
+        window.CalendarUI?.jumpToMonth?.(jumpCalYear, mIdx);
+      });
+    });
+  }
+
   function renderJumpPopover() {
     if (!jumpPopoverEl) return;
+    if (mode === "month") {
+      renderMonthYearPicker();
+      return;
+    }
     const today = getTodayDate();
     const todayKey = getTodayKey();
     const nextWeekKey = toDateKey(addDays(today, 7));
@@ -338,7 +486,7 @@ window.BoardUI = (() => {
     const nextMonthDate = new Date(today.getFullYear(), today.getMonth() + 1, 1);
     const nextMonthKey = toDateKey(nextMonthDate);
 
-    // Собираем даты, на которых уже есть активные задачи, чтобы подсветить точкой в календаре
+    // Собираем даты с активными задачами для точек-индикаторов
     const scheduledDays = new Set();
     (ctx?.getTodos?.() || []).forEach((t) => {
       if (!t.done && t.due_date) scheduledDays.add(t.due_date);
@@ -348,57 +496,96 @@ window.BoardUI = (() => {
     const startWeekday = (firstOfMonth.getDay() + 6) % 7; // Пн = 0
     const daysInMonth = new Date(jumpCalYear, jumpCalMonth + 1, 0).getDate();
     const prevMonthDays = new Date(jumpCalYear, jumpCalMonth, 0).getDate();
+    const minSelectableKey = getCurrentWeekStartKey();
+    const activeAnchor = ensureWindowStart();
 
-    let gridHtml = CAL_DAYS.map((d) => `<span class="date-cal-dow">${d}</span>`).join("");
+    let gridHtml = CAL_DAYS.map((d, idx) =>
+      `<span class="date-cal-dow ${idx >= 5 ? "is-weekend" : ""}">${d}</span>`
+    ).join("");
 
+    // Хвост предыдущего месяца
     for (let i = 0; i < startWeekday; i++) {
       const dayNum = prevMonthDays - startWeekday + 1 + i;
-      gridHtml += `<span class="date-cal-day is-other is-disabled">${dayNum}</span>`;
+      const d = new Date(jumpCalYear, jumpCalMonth - 1, dayNum);
+      const key = toDateKey(d);
+      if (key < minSelectableKey) {
+        gridHtml += `<span class="date-cal-day is-other is-disabled">${dayNum}</span>`;
+      } else {
+        const hasDot = scheduledDays.has(key);
+        gridHtml += `<button class="date-cal-day is-other ${hasDot ? "has-dot" : ""}" data-jump-date="${key}" type="button">${dayNum}</button>`;
+      }
     }
 
+    // Дни текущего месяца
     for (let day = 1; day <= daysInMonth; day++) {
       const d = new Date(jumpCalYear, jumpCalMonth, day);
       const key = toDateKey(d);
-      const isPast = key < todayKey;
+      const isDisabled = key < minSelectableKey;
       const isToday = key === todayKey;
-      const isSelected = key === ensureWindowStart();
+      const isSelected = key === activeAnchor;
+      const isWeekend = d.getDay() === 0 || d.getDay() === 6;
       const hasDot = scheduledDays.has(key);
+      const holiday = window.HolidayService?.getHoliday?.(key) || null;
+      const titleAttr = holiday ? ` title="${window.TagService.escapeHtml(holiday)}"` : "";
 
-      if (isPast) {
-        gridHtml += `<span class="date-cal-day is-disabled">${day}</span>`;
+      if (isDisabled) {
+        gridHtml += `<span class="date-cal-day is-disabled ${isWeekend ? "is-weekend" : ""}">${day}</span>`;
       } else {
         gridHtml += `
           <button
-            class="date-cal-day ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""} ${hasDot ? "has-dot" : ""}"
+            class="date-cal-day ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""} ${isWeekend ? "is-weekend" : ""} ${hasDot ? "has-dot" : ""} ${holiday ? "is-holiday" : ""}"
             data-jump-date="${key}"
-            type="button"
+            type="button"${titleAttr}
           >${day}</button>
         `;
       }
     }
 
+    // Хвост следующего месяца, чтобы нижняя строка сетки всегда была полной
+    const usedCells = startWeekday + daysInMonth;
+    const trailingCount = (7 - (usedCells % 7)) % 7;
+    for (let i = 1; i <= trailingCount; i++) {
+      const d = new Date(jumpCalYear, jumpCalMonth + 1, i);
+      const key = toDateKey(d);
+      const hasDot = scheduledDays.has(key);
+      const holiday = window.HolidayService?.getHoliday?.(key) || null;
+      const titleAttr = holiday ? ` title="${window.TagService.escapeHtml(holiday)}"` : "";
+      gridHtml += `
+        <button
+          class="date-cal-day is-other ${hasDot ? "has-dot" : ""} ${holiday ? "is-holiday" : ""}"
+          data-jump-date="${key}"
+          type="button"${titleAttr}
+        >${i}</button>
+      `;
+    }
+
+    const minDate = parseDateKey(minSelectableKey);
     const canGoPrevMonth =
-      jumpCalYear > today.getFullYear() ||
-      (jumpCalYear === today.getFullYear() && jumpCalMonth > today.getMonth());
+      jumpCalYear > minDate.getFullYear() ||
+      (jumpCalYear === minDate.getFullYear() && jumpCalMonth > minDate.getMonth());
+
+    const nextWeekDate = addDays(today, 7);
+    const inTwoWeeksDate = addDays(today, 14);
 
     jumpPopoverEl.innerHTML = `
-      <div class="board-jump-shortcuts">
-        <button class="board-jump-chip" data-jump-date="${todayKey}" type="button">Сегодня</button>
-        <button class="board-jump-chip" data-jump-date="${nextWeekKey}" type="button">+1 неделя</button>
-        <button class="board-jump-chip" data-jump-date="${inTwoWeeksKey}" type="button">+2 недели</button>
-        <button class="board-jump-chip" data-jump-date="${nextMonthKey}" type="button">${MONTHS_NOM[nextMonthDate.getMonth()]}</button>
+      <div class="jump-cal-head">
+        <span class="jump-cal-title">${MONTHS_NOM[jumpCalMonth]} <span class="jump-cal-year">${jumpCalYear}</span></span>
+        <div class="jump-cal-arrows">
+          <button class="date-cal-nav" id="board-jump-prev-month" type="button" ${canGoPrevMonth ? "" : "disabled"} aria-label="Предыдущий месяц">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button class="date-cal-nav" id="board-jump-next-month" type="button" aria-label="Следующий месяц">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
       </div>
-      <div class="date-popover-divider"></div>
-      <div class="date-cal-head">
-        <button class="date-cal-nav" id="board-jump-prev-month" type="button" ${canGoPrevMonth ? "" : "disabled"} aria-label="Предыдущий месяц">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <span class="date-cal-month">${MONTHS_NOM[jumpCalMonth]} ${jumpCalYear}</span>
-        <button class="date-cal-nav" id="board-jump-next-month" type="button" aria-label="Следующий месяц">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-        </button>
+      <div class="date-cal-grid jump-cal-grid">${gridHtml}</div>
+      <div class="jump-quick-strip" role="group" aria-label="Быстрый переход">
+        <button class="jump-quick-pill is-today-pill" data-jump-date="${todayKey}" type="button" title="Перейти на сегодня">Сегодня</button>
+        <button class="jump-quick-pill" data-jump-date="${nextWeekKey}" type="button" title="${nextWeekDate.getDate()} ${MONTHS_GEN[nextWeekDate.getMonth()]}">+1 нед</button>
+        <button class="jump-quick-pill" data-jump-date="${inTwoWeeksKey}" type="button" title="${inTwoWeeksDate.getDate()} ${MONTHS_GEN[inTwoWeeksDate.getMonth()]}">+2 нед</button>
+        <button class="jump-quick-pill" data-jump-date="${nextMonthKey}" type="button" title="1 ${MONTHS_GEN[nextMonthDate.getMonth()]}">${MONTHS_SHORT[nextMonthDate.getMonth()]}</button>
       </div>
-      <div class="date-cal-grid">${gridHtml}</div>
     `;
 
     jumpPopoverEl.querySelector("#board-jump-prev-month")?.addEventListener("click", (e) => {
@@ -438,9 +625,16 @@ window.BoardUI = (() => {
     window.DatePickerUI?.closePopover();
     window.PriorityUI?.closePopover();
 
-    const startDate = parseDateKey(ensureWindowStart());
-    jumpCalYear = startDate.getFullYear();
-    jumpCalMonth = startDate.getMonth();
+    if (mode === "month") {
+      const mv = window.CalendarUI?.getViewMonthYear?.();
+      const today = getTodayDate();
+      jumpCalYear = mv ? mv.year : today.getFullYear();
+      jumpCalMonth = mv ? mv.month : today.getMonth();
+    } else {
+      const startDate = parseDateKey(ensureWindowStart());
+      jumpCalYear = startDate.getFullYear();
+      jumpCalMonth = startDate.getMonth();
+    }
     renderJumpPopover();
     positionJumpPopover();
     monthTriggerBtn?.classList.add("is-open");
@@ -449,13 +643,46 @@ window.BoardUI = (() => {
   // ==========================================
   // ПОСТРОЕНИЕ КОЛОНОК
   // ==========================================
-  function buildColumnDescriptors(visibleTodos) {
+  function buildColumnDescriptors(visibleTodos, completedTodos = []) {
     const today = getTodayDate();
     const todayKey = getTodayKey();
     const tomorrowKey = toDateKey(addDays(today, 1));
+    const yesterdayKey = toDateKey(addDays(today, -1));
+    const weekStartKey = getCurrentWeekStartKey();
     const startKey = ensureWindowStart();
     const startDate = parseDateKey(startKey);
 
+    // 1. Прошедшие дни текущей недели (Пн..Вчера) — исчезают автоматически в новый понедельник
+    const pastWeekCols = [];
+    if (startKey <= todayKey && weekStartKey < todayKey) {
+      const weekStartDate = parseDateKey(weekStartKey);
+      for (let d = new Date(weekStartDate); toDateKey(d) < todayKey; d = addDays(d, 1)) {
+        const key = toDateKey(d);
+        const dateShort = `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`;
+        const dayLabel = key === yesterdayKey ? "Вчера" : WEEKDAYS_FULL[d.getDay()];
+        pastWeekCols.push({
+          key,
+          dateKey: key,
+          kind: "past-day",
+          isToday: false,
+          isPast: true,
+          isWeekend: d.getDay() === 0 || d.getDay() === 6,
+          title: `${dateShort} · ${dayLabel}`,
+          holiday: window.HolidayService?.getHoliday?.(key) || null,
+          shortDay: WEEKDAYS_SHORT[d.getDay()],
+          todos: []
+        });
+      }
+    }
+
+    const pastMap = new Map(pastWeekCols.map((c) => [c.key, c]));
+    (completedTodos || []).forEach((todo) => {
+      if (todo.due_date && pastMap.has(todo.due_date)) {
+        pastMap.get(todo.due_date).todos.push(todo);
+      }
+    });
+
+    // 2. Текущий и будущие дни (скользящее окно 14..42 дня)
     const dayCols = [];
     for (let i = 0; i < daysCount; i++) {
       const d = addDays(startDate, i);
@@ -471,8 +698,10 @@ window.BoardUI = (() => {
         dateKey: key,
         kind: "day",
         isToday: key === todayKey,
+        isPast: false,
         isWeekend: d.getDay() === 0 || d.getDay() === 6,
         title: `${dateShort} · ${dayLabel}`,
+        holiday: window.HolidayService?.getHoliday?.(key) || null,
         shortDay: WEEKDAYS_SHORT[d.getDay()],
         todos: []
       });
@@ -495,15 +724,18 @@ window.BoardUI = (() => {
       }
     });
 
-    const columns = [];
+    // Порядок: [Пн..Вчера слева за краем] -> [Просрочено (если есть)] -> [Сегодня и вперёд]
+    const columns = [...pastWeekCols];
     if (overdueTodos.length > 0 && startKey <= todayKey) {
       columns.push({
         key: "overdue",
         dateKey: "overdue",
         kind: "overdue",
         isToday: false,
+        isPast: false,
         isWeekend: false,
         title: "Просрочено",
+        holiday: null,
         shortDay: "",
         todos: overdueTodos
       });
@@ -809,9 +1041,16 @@ window.BoardUI = (() => {
     const footerEl = colEl.querySelector(".board-col-footer");
     if (!footerEl) return;
 
-    if (col.kind === "overdue") {
-      footerEl.innerHTML = "";
-      footerEl.classList.add("hidden");
+    if (col.kind === "overdue" || col.kind === "past-day") {
+      if (col.kind === "past-day" && col.todos.length === 0) {
+        footerEl.dataset.mode = "past-empty";
+        footerEl.innerHTML = `<div class="board-past-empty">День прошёл без задач</div>`;
+        footerEl.classList.remove("hidden");
+      } else {
+        footerEl.dataset.mode = "hidden";
+        footerEl.innerHTML = "";
+        footerEl.classList.add("hidden");
+      }
       return;
     }
 
@@ -956,6 +1195,7 @@ window.BoardUI = (() => {
           <h2 class="board-col-title"></h2>
           <span class="board-col-count hidden">0</span>
         </div>
+        <div class="board-col-holiday hidden"></div>
       </header>
       <div class="board-col-body">
         <ul class="board-col-list"></ul>
@@ -1090,12 +1330,12 @@ window.BoardUI = (() => {
     });
   }
 
-  function renderBoard(visibleTodos, validIdSet) {
+  function renderBoard(visibleTodos, validIdSet, completedTodos = []) {
     if (!boardRootEl || !trackEl) return;
 
     boardRootEl.classList.remove("hidden");
 
-    const { columns, beyondCount, nextBeyondDate } = buildColumnDescriptors(visibleTodos);
+    const { columns, beyondCount, nextBeyondDate } = buildColumnDescriptors(visibleTodos, completedTodos);
     const existingMap = new Map();
     Array.from(trackEl.children).forEach((child) => {
       if (child.classList.contains("board-col") && child.dataset.colKey) {
@@ -1105,7 +1345,7 @@ window.BoardUI = (() => {
       }
     });
 
-    if (activeAddDateKey && !columns.some((c) => c.dateKey === activeAddDateKey)) {
+    if (activeAddDateKey && !columns.some((c) => c.dateKey === activeAddDateKey && c.kind === "day")) {
       activeAddDateKey = null;
       quickPriority = null;
       quickTagIds = [];
@@ -1121,8 +1361,10 @@ window.BoardUI = (() => {
       }
 
       colEl.classList.toggle("is-overdue", col.kind === "overdue");
+      colEl.classList.toggle("is-past-day", col.kind === "past-day");
       colEl.classList.toggle("is-today", col.isToday);
       colEl.classList.toggle("is-weekend", col.isWeekend && !col.isToday);
+      colEl.classList.toggle("is-holiday", Boolean(col.holiday));
       colEl.classList.toggle("has-tasks", col.todos.length > 0);
       colEl.dataset.date = col.dateKey;
       colEl.dataset.colKind = col.kind;
@@ -1131,6 +1373,7 @@ window.BoardUI = (() => {
 
       const titleEl = colEl.querySelector(".board-col-title");
       const countEl = colEl.querySelector(".board-col-count");
+      const holidayEl = colEl.querySelector(".board-col-holiday");
       const listEl = colEl.querySelector(".board-col-list");
 
       if (titleEl && titleEl.textContent !== col.title) titleEl.textContent = col.title;
@@ -1140,9 +1383,30 @@ window.BoardUI = (() => {
         countEl.classList.toggle("hidden", col.todos.length === 0);
       }
 
+      if (holidayEl) {
+        if (col.holiday) {
+          const nextHtml = `${HOLIDAY_DOT_HTML}<span>${window.TagService.escapeHtml(col.holiday)}</span>`;
+          if (holidayEl.dataset.label !== col.holiday) {
+            holidayEl.dataset.label = col.holiday;
+            holidayEl.innerHTML = nextHtml;
+          }
+          holidayEl.classList.remove("hidden");
+        } else {
+          holidayEl.dataset.label = "";
+          holidayEl.innerHTML = "";
+          holidayEl.classList.add("hidden");
+        }
+      }
+
       if (listEl) {
         window.TaskUI.syncList(listEl, col.todos, validIdSet, null);
-        syncCardDraggable(listEl);
+        if (col.kind !== "past-day") {
+          syncCardDraggable(listEl);
+        } else {
+          Array.from(listEl.children).forEach((node) => {
+            if (node.classList.contains("todo-item")) node.draggable = false;
+          });
+        }
       }
 
       renderColumnFooter(colEl, col);
@@ -1161,10 +1425,26 @@ window.BoardUI = (() => {
     // Финальная лёгкая колонка «+ Ещё 7 дней»
     trackEl.appendChild(createMoreColumn(beyondCount, nextBeyondDate));
 
-    requestAnimationFrame(syncNavButtons);
+    if (needsInitialScroll) {
+      needsInitialScroll = false;
+      requestAnimationFrame(() => {
+        const anchorCol = trackEl?.querySelector('.board-col[data-col-kind="overdue"]') ||
+          trackEl?.querySelector('.board-col[data-is-today="true"]');
+        if (anchorCol && trackEl) {
+          const prevBehavior = trackEl.style.scrollBehavior;
+          trackEl.style.scrollBehavior = "auto";
+          trackEl.scrollLeft = Math.max(0, anchorCol.offsetLeft - 4);
+          trackEl.style.scrollBehavior = prevBehavior;
+        }
+        syncNavButtons();
+      });
+    } else {
+      requestAnimationFrame(syncNavButtons);
+    }
   }
 
   function hideBoard() {
+    needsInitialScroll = true;
     activeAddDateKey = null;
     quickPriority = null;
     quickTagIds = [];
@@ -1214,9 +1494,18 @@ window.BoardUI = (() => {
       toggleJumpPopover();
     });
 
-    scrollPrevBtn?.addEventListener("click", () => navigateBoard(-1));
-    scrollNextBtn?.addEventListener("click", () => navigateBoard(1));
-    jumpTodayBtn?.addEventListener("click", () => scrollToToday());
+    scrollPrevBtn?.addEventListener("click", () => {
+      if (mode === "month") window.CalendarUI?.shiftMonth?.(-1);
+      else navigateBoard(-1);
+    });
+    scrollNextBtn?.addEventListener("click", () => {
+      if (mode === "month") window.CalendarUI?.shiftMonth?.(1);
+      else navigateBoard(1);
+    });
+    jumpTodayBtn?.addEventListener("click", () => {
+      if (mode === "month") window.CalendarUI?.goToToday?.();
+      else scrollToToday();
+    });
 
     let scrollSyncTimer = null;
     trackEl?.addEventListener("scroll", () => {
@@ -1308,7 +1597,11 @@ window.BoardUI = (() => {
     getMode,
     setMode,
     isBoardActive,
+    isMonthActive,
+    getCurrentWeekStartKey,
     syncControlsUI,
+    updateNavState,
+    openDateInBoard,
     renderBoard,
     hideBoard,
     closeInlineAdd,

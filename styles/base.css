@@ -3570,7 +3570,12 @@ header h1 span {
 }
 
 .date-cal-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
   height: 30px;
+  padding: 0;
   border-radius: 8px;
   border: 1px solid transparent;
   background: none;
@@ -3578,6 +3583,7 @@ header h1 span {
   font-family: "DM Sans", sans-serif;
   font-size: 0.78rem;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
@@ -3958,35 +3964,43 @@ body.status-today .todo-act-btn.unschedule-btn {
    ДОСКА ПО ДНЯМ В «ПРЕДСТОЯЩИХ» (СТИЛЬ TODOIST)
    ========================================= */
 
-/* В режиме доски освобождаем верхнюю область от дублирующего композера и статов */
+/* В режимах «Доска» и «Месяц» освобождаем верхнюю область от дублирующего композера и статов */
 body.is-board-view #task-composer,
-body.is-board-view .tasks-header .stats {
+body.is-board-view .tasks-header .stats,
+body.is-month-view #task-composer,
+body.is-month-view .tasks-header .stats {
   display: none;
 }
 
-body.is-board-view .tasks-header {
+body.is-board-view .tasks-header,
+body.is-month-view .tasks-header {
   margin-bottom: 10px;
 }
 
 .upcoming-view-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 12px;
   padding-bottom: 12px;
   margin-bottom: 14px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 68%, transparent);
 }
 
-.upcoming-bar-left,
-.upcoming-bar-right {
+.upcoming-bar-left {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
 }
 
-.upcoming-bar-right {
+.upcoming-bar-left:not(:has(.board-month-trigger:not(.hidden))) {
+  display: none;
+}
+
+body.device-desktop .board-nav-controls {
   margin-left: auto;
 }
 
@@ -4130,49 +4144,106 @@ body.is-board-view .tasks-header {
 .board-jump-popover {
   position: fixed;
   z-index: 266;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+  background: color-mix(in srgb, var(--surface) 97%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--border) 92%, var(--text) 6%);
+  border-radius: 16px;
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.52);
   overflow: hidden;
-  padding-bottom: 6px;
+  padding: 10px 10px 10px;
   animation: popoverFade 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root[data-theme="light"] .board-jump-popover {
-  box-shadow: 0 14px 36px rgba(15, 14, 23, 0.14);
+  box-shadow: 0 16px 40px rgba(15, 14, 23, 0.14);
 }
 
-.board-jump-shortcuts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
-  padding: 8px;
+.jump-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 10px;
 }
 
-.board-jump-chip {
-  height: 30px;
-  padding: 0 9px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
+.jump-cal-title {
   font-family: "DM Sans", sans-serif;
-  font-size: 0.77rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
 }
 
-.board-jump-chip:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+.jump-cal-year {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.jump-cal-arrows {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.jump-cal-grid {
+  padding: 0 0 8px;
+  gap: 3px 2px;
+}
+
+.board-jump-popover .date-cal-dow {
+  font-size: 0.67rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 0 6px;
+  opacity: 0.66;
+}
+
+.board-jump-popover .date-cal-dow.is-weekend {
+  color: color-mix(in srgb, var(--muted) 70%, var(--accent2) 30%);
+}
+
+.board-jump-popover .date-cal-day {
+  height: 31px;
+  border-radius: 9px;
+  font-size: 0.79rem;
+}
+
+.board-jump-popover .date-cal-day.is-other {
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+.board-jump-popover .date-cal-day.is-other:hover:not(.is-disabled) {
+  opacity: 0.92;
+  color: var(--text);
 }
 
 .board-jump-popover .date-cal-day.is-disabled {
-  opacity: 0.28;
+  opacity: 0.22;
   cursor: default;
   pointer-events: none;
+}
+
+.board-jump-popover .date-cal-day.is-holiday:not(.is-today):not(.is-selected):not(.is-disabled) {
+  color: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.board-jump-popover .date-cal-day.is-today {
+  color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 48%, transparent);
+  background: color-mix(in srgb, var(--green) 11%, transparent);
+  font-weight: 700;
+}
+
+.board-jump-popover .date-cal-day.is-today.is-selected {
+  background: var(--green);
+  border-color: var(--green);
+  color: #0f0e17;
+}
+
+.board-jump-popover .date-cal-day.is-selected:not(.is-today) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0f0e17;
+  font-weight: 700;
 }
 
 .board-jump-popover .date-cal-day.has-dot {
@@ -4185,18 +4256,143 @@ body.is-board-view .tasks-header {
   bottom: 3px;
   left: 50%;
   transform: translateX(-50%);
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.board-jump-popover .date-cal-day.is-selected.has-dot::after {
+  background: #0f0e17;
+}
+
+/* Компактная нижняя полоса быстрых переходов в одну строку */
+.jump-quick-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+}
+
+.jump-quick-pill {
+  height: 27px;
+  padding: 0 4px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.jump-quick-pill:hover {
+  background: color-mix(in srgb, var(--accent) 13%, var(--bg));
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  color: var(--accent);
+}
+
+.jump-quick-pill.is-today-pill:hover {
+  background: color-mix(in srgb, var(--green) 14%, var(--bg));
+  border-color: color-mix(in srgb, var(--green) 40%, transparent);
+  color: var(--green);
+}
+
+/* Выбор месяца и года в режиме «Месяц» */
+.month-pick-head {
+  padding: 2px 2px 8px;
+}
+
+.month-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 2px 0 6px;
+}
+
+.month-pick-btn {
+  position: relative;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.month-pick-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  color: var(--accent);
+}
+
+.month-pick-btn.is-today:not(.is-selected) {
+  border-color: color-mix(in srgb, var(--green) 58%, transparent);
+  color: var(--green);
+  font-weight: 600;
+}
+
+.month-pick-btn.is-selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0f0e17;
+  font-weight: 700;
+}
+
+.month-pick-btn.has-dot::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
   width: 4px;
   height: 4px;
   border-radius: 50%;
   background: var(--accent);
 }
 
-/* Расширяем рабочую зону на ПК при активной доске — помещается 4–5 колонок */
-body.device-desktop.is-board-view #page-tasks {
+.month-pick-btn.is-selected.has-dot::after {
+  background: #0f0e17;
+}
+
+.month-pick-foot {
+  padding: 6px 10px 4px;
+}
+
+.month-pick-today {
+  width: 100%;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.month-pick-today:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+/* Расширяем рабочую зону на ПК при активной доске или календаре месяца */
+body.device-desktop.is-board-view #page-tasks,
+body.device-desktop.is-month-view #page-tasks {
   max-width: min(1380px, 100%) !important;
 }
 
-body.device-desktop.is-board-view .tasks-app {
+body.device-desktop.is-board-view .tasks-app,
+body.device-desktop.is-month-view .tasks-app {
   max-width: 100% !important;
 }
 
@@ -4860,4 +5056,1173 @@ body.device-desktop .upcoming-board .board-col .todo-item.is-editing .todo-actio
 
 .board-more-jump:hover {
   color: var(--accent);
+}
+
+/* Прошедшие дни текущей недели и пометки праздников на Доске */
+.holiday-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.board-col.is-past-day .board-col-head {
+  opacity: 0.72;
+}
+
+.board-col.is-past-day .board-col-list {
+  opacity: 0.84;
+}
+
+.board-past-empty {
+  font-size: 0.77rem;
+  color: var(--muted);
+  opacity: 0.52;
+  padding: 6px 2px;
+}
+
+.board-col-holiday {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--accent) 82%, var(--muted));
+  max-width: 100%;
+}
+
+.board-col-holiday span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* =========================================
+   РЕЖИМ «МЕСЯЦ» (КАЛЕНДАРЬ + ПАНЕЛЬ ДНЯ — v1.10.0)
+   ========================================= */
+
+.upcoming-calendar {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+
+.cal-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Кнопка переключения боковой панели дня в шапке (ПК, режим «Месяц») */
+.cal-side-toggle {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.cal-side-toggle:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+}
+
+.cal-side-toggle.is-panel-open {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+}
+
+/* ПК: 2 колонки с плавным сужением/растяжением при сворачивании боковой панели */
+body.device-desktop .upcoming-calendar {
+  --cal-side-w: 318px;
+  --cal-side-gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--cal-side-w);
+  column-gap: var(--cal-side-gap);
+  row-gap: 12px;
+  align-items: stretch;
+  transition: grid-template-columns 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              column-gap 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.device-desktop .upcoming-calendar.is-side-collapsed {
+  grid-template-columns: minmax(0, 1fr) 0px;
+  column-gap: 0px;
+}
+
+@media (max-width: 1160px) {
+  body.device-desktop .upcoming-calendar {
+    --cal-side-w: 288px;
+    --cal-side-gap: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.device-desktop .upcoming-calendar,
+  body.device-desktop .cal-desktop-side {
+    transition: none !important;
+  }
+}
+
+/* Сворачиваемая плашка «Просрочено» (на ПК ровно по ширине сетки, не режет весь экран) */
+.cal-overdue-strip {
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent2) 30%, var(--border));
+  background: color-mix(in srgb, var(--accent2) 6%, var(--surface));
+  overflow: hidden;
+}
+
+.cal-overdue-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease;
+}
+
+.cal-overdue-toggle:hover {
+  background: color-mix(in srgb, var(--accent2) 8%, transparent);
+}
+
+.cal-overdue-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cal-overdue-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent2);
+  flex-shrink: 0;
+}
+
+.cal-overdue-title {
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--accent2);
+}
+
+.cal-overdue-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent2) 16%, transparent);
+  color: var(--accent2);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-overdue-hint {
+  margin-left: auto;
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.cal-overdue-chev {
+  display: inline-flex;
+  color: var(--muted);
+  transition: transform 0.18s ease;
+}
+
+.cal-overdue-strip.is-open .cal-overdue-chev {
+  transform: rotate(180deg);
+}
+
+.cal-overdue-body {
+  padding: 2px 12px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--accent2) 20%, var(--border));
+}
+
+.cal-overdue-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 10px;
+}
+
+.cal-overdue-pills .cal-task-pill {
+  max-width: 260px;
+}
+
+.cal-overdue-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+/* ПК: воздушная сетка месяца (Пн–Вс) */
+.cal-desktop-grid {
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 76%, transparent);
+  background: color-mix(in srgb, var(--surface) 52%, var(--bg));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+}
+
+:root[data-theme="light"] .cal-desktop-grid {
+  box-shadow: 0 8px 24px rgba(15, 14, 23, 0.05);
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, var(--bg));
+}
+
+.cal-dow {
+  padding: 9px 10px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cal-dow.is-weekend {
+  color: color-mix(in srgb, var(--muted) 72%, var(--accent2) 28%);
+}
+
+.cal-cells {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cal-cell {
+  position: relative;
+  min-height: 106px;
+  padding: 7px 6px 8px;
+  border-right: 1px solid color-mix(in srgb, var(--border) 36%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 36%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.cal-cell:nth-child(7n) {
+  border-right: none;
+}
+
+.cal-cell.is-weekend {
+  background: color-mix(in srgb, var(--accent2) 3%, color-mix(in srgb, var(--surface) 26%, transparent));
+}
+
+.cal-cell.is-other-month {
+  opacity: 0.32;
+}
+
+.cal-cell.is-past:not(.is-other-month) {
+  background: color-mix(in srgb, var(--bg) 42%, transparent);
+}
+
+.cal-cell.is-past:not(.is-other-month) .cal-day-num {
+  color: color-mix(in srgb, var(--muted) 86%, transparent);
+}
+
+.cal-cell:hover {
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+}
+
+.cal-cell.is-today {
+  background: color-mix(in srgb, var(--green) 5%, transparent);
+}
+
+/* Мягкая скруглённая внутренняя рамка вместо жёсткого квадрата */
+.cal-cell.is-selected::after,
+.cal-cell.is-drop-target::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cal-cell.is-selected {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+.cal-cell.is-selected::after {
+  border: 1.5px solid color-mix(in srgb, var(--accent) 64%, transparent);
+}
+
+.cal-cell.is-today.is-selected {
+  background: color-mix(in srgb, var(--green) 8%, var(--surface));
+}
+
+.cal-cell.is-today.is-selected::after {
+  border-color: color-mix(in srgb, var(--green) 68%, transparent);
+}
+
+.cal-cell.is-drop-target {
+  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+}
+
+.cal-cell.is-drop-target::after {
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 85%, transparent);
+}
+
+.cal-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0 2px;
+}
+
+.cal-day-num {
+  height: 23px;
+  min-width: 23px;
+  padding: 0 5px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.79rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.cal-cell.is-today .cal-day-num {
+  background: var(--green);
+  color: #0f0e17;
+  font-weight: 700;
+  border-radius: 999px;
+  min-width: 24px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 16%, transparent);
+}
+
+.cal-cell-add {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  flex-shrink: 0;
+  transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.cal-cell:hover .cal-cell-add,
+.cal-cell:focus-within .cal-cell-add,
+.cal-cell.is-selected .cal-cell-add {
+  opacity: 1;
+}
+
+.cal-cell-add:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+/* Спокойная текстовая пометка праздника в клетке (без плюса и без тяжёлой рамки) */
+.cal-cell-holiday {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 1px 4px;
+  color: color-mix(in srgb, var(--accent) 82%, var(--muted));
+  font-size: 0.69rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.cal-cell-holiday span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-cell-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 3.5px;
+  min-width: 0;
+}
+
+/* Читаемые компактные полоски задач внутри клеток ПК-календаря */
+.cal-task-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 22px;
+  padding: 0 5px 0 4px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-left: 2.5px solid color-mix(in srgb, var(--muted) 55%, transparent);
+  font-size: 0.74rem;
+  color: var(--text);
+  cursor: grab;
+  transition: border-color 0.14s ease, background-color 0.14s ease, opacity 0.14s ease;
+}
+
+.cal-task-pill:hover {
+  background: var(--surface-hover);
+  border-color: color-mix(in srgb, var(--border) 100%, var(--accent) 28%);
+}
+
+.cal-task-pill.is-dragging {
+  opacity: 0.4;
+  cursor: grabbing;
+}
+
+.cal-task-pill.tone-p1 {
+  border-left-color: var(--prio-1);
+  background: color-mix(in srgb, var(--prio-1) 9%, var(--surface));
+}
+
+.cal-task-pill.tone-p2 {
+  border-left-color: var(--prio-2);
+  background: color-mix(in srgb, var(--prio-2) 9%, var(--surface));
+}
+
+.cal-task-pill.tone-p3 {
+  border-left-color: var(--prio-3);
+  background: color-mix(in srgb, var(--prio-3) 9%, var(--surface));
+}
+
+.cal-task-pill.is-overdue {
+  border-left-color: var(--accent2);
+  background: color-mix(in srgb, var(--accent2) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent2) 32%, var(--border));
+}
+
+.cal-task-pill.is-done {
+  opacity: 0.54;
+  cursor: pointer;
+  border-left-color: var(--green);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+}
+
+.cal-task-pill.is-done .cal-pill-text {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.cal-pill-check {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.cal-pill-check svg {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.cal-pill-check:hover,
+.cal-pill-check.is-checked {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.cal-pill-check:hover svg,
+.cal-pill-check.is-checked svg {
+  opacity: 1;
+}
+
+.cal-pill-check.tone-p1:not(.is-checked) { border-color: var(--prio-1); }
+.cal-pill-check.tone-p2:not(.is-checked) { border-color: var(--prio-2); }
+.cal-pill-check.tone-p3:not(.is-checked) { border-color: var(--prio-3); }
+
+.cal-pill-text {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 450;
+}
+
+.cal-pill-due {
+  font-size: 0.67rem;
+  color: var(--accent2);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.cal-cell-more {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 4px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.cal-cell-more:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* ПК: правая закреплённая панель дня, выровненная по высоте с сеткой и с плавным скрытием */
+.cal-desktop-side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.device-desktop .upcoming-calendar.is-side-collapsed .cal-desktop-side {
+  opacity: 0;
+  transform: translateX(14px);
+  pointer-events: none;
+}
+
+.cal-side-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--cal-side-w, 318px);
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  background: color-mix(in srgb, var(--surface) 74%, var(--bg));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+:root[data-theme="light"] .cal-side-card {
+  box-shadow: 0 8px 24px rgba(15, 14, 23, 0.05);
+}
+
+.cal-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 14px 11px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  flex-shrink: 0;
+}
+
+.cal-side-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.cal-side-title {
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.93rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-side-title.is-today {
+  color: var(--green);
+}
+
+.cal-side-count {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-detail-board-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.73rem;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.cal-side-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.cal-detail-board-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cal-side-collapse-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.cal-side-collapse-btn:hover {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.cal-side-holiday,
+.cal-mobile-holiday {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: color-mix(in srgb, var(--accent) 86%, var(--text));
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.cal-side-holiday {
+  margin: 10px 12px 0;
+  align-self: flex-start;
+}
+
+.cal-mobile-holiday {
+  align-self: flex-start;
+}
+
+.cal-side-body {
+  flex: 1;
+  padding: 10px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 80px;
+}
+
+.cal-side-list,
+.cal-side-done-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cal-side-list:empty,
+.cal-side-done-list:empty {
+  display: none;
+}
+
+.cal-side-empty {
+  padding: 16px 8px 6px;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.cal-side-done-wrap,
+.cal-mobile-done-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--border) 62%, transparent);
+}
+
+.cal-side-done-head,
+.cal-side-upcoming-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.71rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  padding: 0 2px;
+}
+
+.cal-side-done-list,
+.cal-mobile-done-list {
+  opacity: 0.82;
+}
+
+/* Компактный блок «Ближайшие в месяце» в правой панели */
+.cal-side-upcoming {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 48%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cal-side-upcoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cal-upcoming-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 58%, transparent);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.cal-upcoming-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--border));
+  background: var(--bg);
+}
+
+.cal-upcoming-bar {
+  width: 3px;
+  height: 14px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+  flex-shrink: 0;
+}
+
+.cal-upcoming-row.tone-p1 .cal-upcoming-bar { background: var(--prio-1); }
+.cal-upcoming-row.tone-p2 .cal-upcoming-bar { background: var(--prio-2); }
+.cal-upcoming-row.tone-p3 .cal-upcoming-bar { background: var(--prio-3); }
+.cal-upcoming-row.is-overdue .cal-upcoming-bar { background: var(--accent2); }
+
+.cal-upcoming-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-upcoming-date {
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.cal-upcoming-row.is-overdue .cal-upcoming-date {
+  color: var(--accent2);
+}
+
+/* Нижняя часть правой панели: форма добавления + тихая сводка месяца */
+.cal-side-bottom {
+  flex-shrink: 0;
+  border-top: 1px solid color-mix(in srgb, var(--border) 54%, transparent);
+  background: color-mix(in srgb, var(--surface) 40%, transparent);
+}
+
+.cal-side-footer {
+  padding: 8px 12px 6px;
+}
+
+.cal-side-month-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px 10px;
+  font-size: 0.73rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-month-stat-label {
+  opacity: 0.78;
+}
+
+.cal-month-stat-pill.is-active strong {
+  color: var(--accent);
+}
+
+.cal-month-stat-pill.is-done strong {
+  color: var(--green);
+}
+
+.cal-month-stat-sep {
+  opacity: 0.45;
+}
+
+/* Компактное оформление карточек TaskUI внутри правой панели дня */
+.cal-side-card .todo-item {
+  padding: 10px 11px;
+  gap: 9px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.cal-side-card .todo-text {
+  font-size: 0.84rem;
+  line-height: 1.38;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.cal-side-card .todo-item.is-text-expanded .todo-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.cal-side-card .todo-date,
+.cal-side-card .todo-due-pill,
+.cal-side-card .add-tag-to-item {
+  display: none;
+}
+
+.cal-side-card .todo-act-btn.tag-act-btn {
+  display: inline-flex;
+}
+
+.cal-side-card .todo-tags-row:not(:has(.item-tag-pill)) {
+  display: none;
+}
+
+.cal-side-card .todo-meta:not(:has(.todo-note-badge)) {
+  display: none;
+}
+
+.cal-side-card .todo-bottom-left:not(:has(.item-tag-pill, .todo-note-badge)) {
+  display: none;
+}
+
+.cal-side-card .todo-bottom-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.cal-side-card .todo-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 1px;
+  margin-left: -29px;
+  width: calc(100% + 29px);
+  box-sizing: border-box;
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.cal-side-card .todo-actions .del-btn {
+  margin-left: auto;
+}
+
+.cal-side-card .todo-act-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.cal-side-card .todo-actions-sep {
+  margin: 0 3px;
+  height: 12px;
+}
+
+.cal-side-card .todo-item.is-editing .todo-actions {
+  display: none;
+}
+
+.cal-side-card .todo-inline-edit {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+
+.cal-side-card .todo-inline-input {
+  width: 100%;
+  min-height: 54px;
+  max-height: 200px;
+  padding: 8px 10px;
+  font-size: 0.85rem;
+}
+
+.cal-side-card .todo-inline-edit-btns {
+  justify-content: flex-end;
+  padding-top: 0;
+  gap: 6px;
+}
+
+/* Телефон: компактный календарь + список дня */
+.cal-mobile-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cal-mobile-card {
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: color-mix(in srgb, var(--surface) 74%, var(--bg));
+  padding: 10px 8px 10px;
+  touch-action: pan-y;
+}
+
+.cal-m-weekdays,
+.cal-mobile-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cal-m-weekdays {
+  margin-bottom: 6px;
+}
+
+.cal-m-dow {
+  text-align: center;
+  font-size: 0.69rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 2px 0;
+}
+
+.cal-m-dow.is-weekend {
+  color: color-mix(in srgb, var(--muted) 75%, var(--accent2) 25%);
+}
+
+.cal-m-day {
+  height: 44px;
+  border-radius: 11px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.cal-m-day.is-other-month {
+  opacity: 0.34;
+}
+
+.cal-m-num {
+  font-size: 0.86rem;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-m-day.is-holiday:not(.is-today) .cal-m-num {
+  color: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+.cal-m-day.is-today .cal-m-num {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.cal-m-day.is-selected {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 68%, transparent);
+}
+
+.cal-m-day.is-selected.is-today {
+  background: color-mix(in srgb, var(--green) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--green) 72%, transparent);
+}
+
+.cal-m-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 5px;
+}
+
+.cal-m-dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.cal-m-dot.tone-p1 { background: var(--prio-1); }
+.cal-m-dot.tone-p2 { background: var(--prio-2); }
+.cal-m-dot.tone-p3 { background: var(--prio-3); }
+.cal-m-dot.tone-none { background: var(--accent); }
+.cal-m-dot.is-done-dot { background: var(--green); opacity: 0.65; }
+.cal-m-dot.is-holiday-dot { background: var(--accent); opacity: 0.65; }
+
+.cal-mobile-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cal-mobile-agenda-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+}
+
+.cal-mobile-agenda-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.cal-mobile-agenda-title {
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cal-mobile-agenda-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-mobile-to-board {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cal-mobile-list,
+.cal-mobile-done-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cal-mobile-list:empty,
+.cal-mobile-done-list:empty {
+  display: none;
+}
+
+.cal-mobile-list .todo-due-pill,
+.cal-mobile-list .todo-date,
+.cal-mobile-done-list .todo-due-pill,
+.cal-mobile-done-list .todo-date {
+  display: none;
+}
+
+.cal-mobile-empty {
+  padding: 14px 8px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--muted);
+  opacity: 0.82;
 }

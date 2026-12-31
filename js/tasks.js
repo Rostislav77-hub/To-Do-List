@@ -644,7 +644,7 @@ window.TaskUI = (() => {
           lastTextTap = { id: todo.id, time: now };
         }
 
-        if (!li.closest(".board-col")) return;
+        if (!li.closest(".board-col, .cal-side-card")) return;
         const isClamped = textEl.scrollHeight > textEl.clientHeight + 2;
         if (isClamped || li.classList.contains("is-text-expanded")) {
           e.stopPropagation();

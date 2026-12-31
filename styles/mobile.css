@@ -415,7 +415,7 @@ body.device-mobile .undo-toast-text {
   max-width: none;
 }
 
-/* Доска по дням на телефоне: открытые колонки и плавный свайп со scroll-snap */
+/* Панель «Предстоящие» на телефоне: сверху месяц + навигация, ниже 3 равные кнопки (Список | Доска | Месяц) */
 body.device-mobile .upcoming-view-bar {
   flex-wrap: wrap;
   gap: 8px;
@@ -423,9 +423,33 @@ body.device-mobile .upcoming-view-bar {
   margin-bottom: 12px;
 }
 
-body.device-mobile .upcoming-bar-right {
-  width: 100%;
-  justify-content: space-between;
+body.device-mobile .upcoming-bar-left {
+  order: 1;
+  flex: 1 1 auto;
+  margin-right: 0;
+  padding-left: 0;
+  border-left: none;
+}
+
+body.device-mobile .board-nav-controls {
+  order: 2;
+  flex-shrink: 0;
+  margin-left: 0;
+}
+
+body.device-mobile .upcoming-view-segmented {
+  order: 3;
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: 36px;
+}
+
+body.device-mobile .upcoming-view-btn {
+  justify-content: center;
+  height: 28px;
+  padding: 0 6px;
+  font-size: 0.77rem;
 }
 
 body.device-mobile .board-month-trigger {
@@ -493,4 +517,9 @@ body.device-mobile .board-quick-input,
 body.device-mobile .todo-inline-input,
 body.device-mobile .todo-note-textarea {
   font-size: 16px;
+}
+
+/* На телефоне кнопка сворачивания десктопной панели дня скрыта */
+body.device-mobile .cal-side-toggle {
+  display: none !important;
 }

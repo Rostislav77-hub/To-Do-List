@@ -738,6 +738,7 @@ function showAuth() {
   window.PriorityUI?.closePopover();
   window.TaskUI.resetState();
   window.BoardUI?.resetState();
+  window.CalendarUI?.resetState();
   window.TagUI.renderComposerButton();
   window.DatePickerUI?.renderComposerDueButton();
   window.PriorityUI?.renderComposerButton();
@@ -1535,17 +1536,37 @@ function render() {
   document.body.classList.toggle("status-today", filterState.status === "today");
 
   const isBoardMode = Boolean(window.BoardUI?.isBoardActive(filterState.status));
+  const isMonthMode = Boolean(window.BoardUI?.isMonthActive(filterState.status));
   window.BoardUI?.syncControlsUI(filterState.status);
 
-  if (isBoardMode) {
+  if (isBoardMode || isMonthMode) {
+    const completedScheduled = window.FilterEngine.getVisibleTodos(
+      todos,
+      { ...filterState, status: "done" },
+      stats.validIdSet,
+      excluded,
+      tags
+    ).filter((t) => Boolean(t.due_date));
+
+    if (isBoardMode) {
+      window.CalendarUI?.hideMonth();
+      list.classList.add("hidden");
+      if (list.children.length > 0) list.innerHTML = "";
+      window.BoardUI.renderBoard(visible, stats.validIdSet, completedScheduled);
+      window.TaskUI.syncScrollShadow();
+      return;
+    }
+
+    window.BoardUI?.hideBoard();
     list.classList.add("hidden");
     if (list.children.length > 0) list.innerHTML = "";
-    window.BoardUI.renderBoard(visible, stats.validIdSet);
+    window.CalendarUI?.renderMonth(visible, stats.validIdSet, completedScheduled);
     window.TaskUI.syncScrollShadow();
     return;
   }
 
   window.BoardUI?.hideBoard();
+  window.CalendarUI?.hideMonth();
   list.classList.remove("hidden");
 
   if (visible.length === 0) {
@@ -1779,6 +1800,7 @@ document.addEventListener("keydown", (e) => {
     window.PriorityUI?.closePopover();
     window.BoardUI?.closeJumpPopover();
     window.BoardUI?.closeInlineAdd(true);
+    window.CalendarUI?.closeQuickAdd(true);
     if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
       collapseComposer(false);
     }
@@ -1800,6 +1822,8 @@ document.addEventListener("keydown", (e) => {
       if (activePage !== "tasks") showPage("tasks");
       if (window.BoardUI?.isBoardActive(filterState.status)) {
         window.BoardUI.openTodayQuickAdd();
+      } else if (window.BoardUI?.isMonthActive(filterState.status)) {
+        window.CalendarUI?.openQuickAddFromHotkey();
       } else {
         expandComposer(true);
       }
@@ -1956,6 +1980,30 @@ window.BoardUI?.init({
   }
 });
 
+// Подключение модуля календаря по месяцам (CalendarUI)
+window.CalendarUI?.init({
+  getStatus: () => filterState.status,
+  getActivePage: () => activePage,
+  getTodos: () => todos,
+  getTags: () => tags,
+  onRequestRender: () => render(),
+  onToggleDone: (todo) => toggleDone(todo),
+  onQuickAddTodo: async (rawText, dateKey, extra = {}) => {
+    await insertTodo(rawText, {
+      fromBoard: true,
+      dueDate: dateKey,
+      priority: extra.priority ?? null,
+      tagIds: extra.tagIds || []
+    });
+  },
+  onMoveTodoToDate: async (todoId, dateKey) => {
+    await updateTodoFields(todoId, {
+      due_date: dateKey || null,
+      updated_at: new Date().toISOString()
+    });
+  }
+});
+
 // Подключение модуля навигации для боковых кнопок мыши (Mouse4/Mouse5) и свайпа «Назад»
 function getActiveHistoryModal() {
   if (!document.getElementById("changelog-modal")?.classList.contains("hidden")) {
@@ -1992,6 +2040,7 @@ window.HistoryManager.init({
     window.PriorityUI?.closePopover();
     window.BoardUI?.closeJumpPopover();
     window.BoardUI?.closeInlineAdd(false);
+    window.CalendarUI?.closeQuickAdd(false);
     window.TaskUI.cancelActiveEdit();
     if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
       collapseComposer(false);
@@ -2118,8 +2167,20 @@ window.TagUI.init({
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.9.0",
+  FALLBACK_VERSION: "1.10.0",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.10.0",
+      date: "31.12.2026",
+      title: "Режим «Месяц», прошедшие дни недели и праздники",
+      items: [
+        "В разделе «Предстоящие» («Сроки» на телефоне) добавлен режим «Месяц» с единым переключателем «Список | Доска | Месяц» (кнопки на ПК закреплены слева и не смещаются при смене вида).",
+        "На ПК календарь построен в двухколоночном формате: сетка месяца слева (с полосками задач, Drag & Drop и выполненными задачами) + плавно сворачиваемая панель выбранного дня и блок «Ближайшие в месяце» справа.",
+        "На телефоне — компактный календарь со свайпом месяцев, цветными точками приоритетов и полным списком задач дня (включая выполненные) под сеткой.",
+        "На Доске сохраняются прошедшие дни текущей недели (Пн–Вчера) слева от «Сегодня» с выполненными задачами, а выпадающий мини-календарь переработан под чистый выбор даты.",
+        "В Доске и Календаре добавлены спокойные пометки главных праздничных дней (включая Новый год, Рождество, Пасху и Троицу с авторасчётом по году)."
+      ]
+    },
     {
       version: "1.9.0",
       date: "28.12.2026",
