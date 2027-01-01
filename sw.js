@@ -1,4 +1,4 @@
-const CACHE = 'todo-v46';
+const CACHE = 'todo-v50';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   './styles/desktop.css',
   './styles/mobile.css',
   './js/history.js',
+  './js/hotkeys.js',
   './js/dates.js',
   './js/priorities.js',
   './js/tags.js',
