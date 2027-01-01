@@ -1,6 +1,6 @@
 /* =========================================
    ДЕСКТОПНЫЙ ИНТЕРФЕЙС (body.device-desktop)
-   Сворачиваемый сайдбар (Mini-Rail) + меню профиля + настройки строками
+   Сворачиваемый сайдбар (Mini-Rail) + ресайз + зеркальный перенос + меню профиля
    ========================================= */
 
 body.device-desktop .app-shell {
@@ -8,9 +8,13 @@ body.device-desktop .app-shell {
   min-height: 100vh;
 }
 
-/* Левая боковая панель */
+body.device-desktop.sidebar-right .app-shell {
+  flex-direction: row-reverse;
+}
+
+/* Боковая панель (поддержка динамической ширины --sidebar-w и переноса Слева ⇄ Справа) */
 body.device-desktop .desktop-sidebar {
-  width: 268px;
+  width: var(--sidebar-w, 268px);
   flex-shrink: 0;
   position: sticky;
   top: 0;
@@ -25,35 +29,139 @@ body.device-desktop .desktop-sidebar {
   transition: width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), padding 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+body.device-desktop.sidebar-right .desktop-sidebar {
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+
+body.device-desktop.is-sidebar-resizing .desktop-sidebar {
+  transition: none !important;
+}
+
+body.device-desktop.is-sidebar-resizing,
+body.device-desktop.is-sidebar-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+/* Интерактивная граница изменения ширины боковой панели */
+body.device-desktop .sidebar-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  width: 8px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 40;
+  touch-action: none;
+}
+
+body.device-desktop .sidebar-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background 0.16s ease;
+}
+
+body.device-desktop .sidebar-resize-handle:hover::after,
+body.device-desktop.is-sidebar-resizing .sidebar-resize-handle::after {
+  background: color-mix(in srgb, var(--accent) 78%, transparent);
+}
+
+body.device-desktop.sidebar-right .sidebar-resize-handle {
+  right: auto;
+  left: -4px;
+}
+
+/* Хендл ресайза остаётся активным даже в свёрнутом Mini-Rail, чтобы можно было вытянуть панель мышкой */
+body.device-desktop.sidebar-collapsed .sidebar-resize-handle {
+  display: block;
+}
+
 body.device-desktop .sidebar-header {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px;
+  gap: 8px;
+  padding: 0 2px 0 4px;
   min-height: 36px;
 }
 
 body.device-desktop .sidebar-brand {
   overflow: hidden;
   white-space: nowrap;
+  min-width: 0;
+}
+
+body.device-desktop .sidebar-logo-btn {
+  display: inline-flex;
+  align-items: baseline;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 9px;
+  cursor: pointer;
+  text-align: left;
+  transition: opacity 0.16s ease, transform 0.14s ease;
+}
+
+body.device-desktop .sidebar-logo-btn:hover {
+  opacity: 0.86;
+}
+
+body.device-desktop .sidebar-logo-btn:active {
+  transform: scale(0.98);
+}
+
+body.device-desktop .sidebar-logo-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 2px;
 }
 
 body.device-desktop .sidebar-logo {
   font-family: "Playfair Display", serif;
-  font-size: 1.5rem;
+  font-size: 1.44rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
   color: var(--text);
+  transition: font-size 0.16s ease;
+}
+
+@container (max-width: 214px) {
+  body.device-desktop .sidebar-logo {
+    font-size: 1.28rem;
+  }
 }
 
 body.device-desktop .sidebar-logo span {
   color: var(--accent);
 }
 
-body.device-desktop .sidebar-collapse-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+/* Единая компактная группа кнопок управления панелью в правом углу шапки */
+body.device-desktop .sidebar-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 64%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+  flex-shrink: 0;
+}
+
+body.device-desktop .sidebar-collapse-btn,
+body.device-desktop .sidebar-side-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   border: 1px solid transparent;
   background: none;
   color: var(--muted);
@@ -62,13 +170,21 @@ body.device-desktop .sidebar-collapse-btn {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.18s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
-body.device-desktop .sidebar-collapse-btn:hover {
-  background: var(--surface);
-  border-color: var(--border);
+body.device-desktop .sidebar-collapse-btn:hover,
+body.device-desktop .sidebar-side-btn:hover {
+  background: var(--bg);
   color: var(--text);
+}
+
+body.device-desktop .sidebar-side-btn:hover {
+  color: var(--accent);
+}
+
+body.device-desktop.sidebar-right .sidebar-collapse-btn svg {
+  transform: scaleX(-1);
 }
 
 body.device-desktop .sidebar-section {
@@ -552,7 +668,25 @@ body.device-desktop.sidebar-collapsed .sidebar-header {
   width: 100%;
 }
 
+body.device-desktop.sidebar-collapsed .sidebar-header-actions {
+  padding: 0;
+  background: none;
+  border-color: transparent;
+}
+
+body.device-desktop.sidebar-collapsed .sidebar-collapse-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+body.device-desktop.sidebar-collapsed .sidebar-collapse-btn:hover {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
 body.device-desktop.sidebar-collapsed .sidebar-brand,
+body.device-desktop.sidebar-collapsed .sidebar-side-btn,
 body.device-desktop.sidebar-collapsed .sidebar-section-title,
 body.device-desktop.sidebar-collapsed .sidebar-label,
 body.device-desktop.sidebar-collapsed .sidebar-badge,
@@ -643,12 +777,17 @@ body.device-desktop.sidebar-collapsed .sidebar-user-card {
   justify-content: center;
 }
 
-/* В свёрнутом режиме меню профиля открывается справа от полоски */
+/* В свёрнутом режиме меню профиля открывается от полоски внутрь экрана */
 body.device-desktop.sidebar-collapsed .profile-popover {
   left: calc(100% + 12px);
   right: auto;
   bottom: 0;
-  width: 220px;
+  width: 230px;
+}
+
+body.device-desktop.sidebar-collapsed.sidebar-right .profile-popover {
+  left: auto;
+  right: calc(100% + 12px);
 }
 
 /* =========================================
@@ -782,9 +921,17 @@ body.device-desktop .clear-tag-filter-btn:hover {
   color: var(--accent2);
 }
 
-body.device-desktop .stats {
+body.device-desktop .stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
   margin-top: 16px;
+}
+
+body.device-desktop .stats {
+  gap: 12px;
+  margin-top: 0;
 }
 
 body.device-desktop .stat {

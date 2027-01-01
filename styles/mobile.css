@@ -523,3 +523,30 @@ body.device-mobile .todo-note-textarea {
 body.device-mobile .cal-side-toggle {
   display: none !important;
 }
+
+/* Мобильный кликабельный логотип и аккуратная кнопка сортировки под сеткой статов */
+body.device-mobile .mobile-home-title {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.device-mobile .mobile-home-title:active {
+  opacity: 0.78;
+}
+
+body.device-mobile .stats-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+body.device-mobile .stats-row .stats {
+  margin-top: 0;
+}
+
+body.device-mobile .sort-trigger-btn {
+  align-self: flex-end;
+  height: 30px;
+  font-size: 0.76rem;
+}

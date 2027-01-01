@@ -151,16 +151,29 @@
            ДЕСКТОПНАЯ БОКОВАЯ ПАНЕЛЬ (ТОЛЬКО ПК)
            ===================================== -->
       <aside class="desktop-sidebar desktop-only" id="desktop-sidebar">
+        <div class="sidebar-resize-handle" id="sidebar-resize-handle" title="Потяните для изменения ширины • двойной клик — сброс" aria-hidden="true"></div>
+
         <div class="sidebar-header">
           <div class="sidebar-brand">
-            <span class="sidebar-logo">To-Do <span>List</span></span>
+            <button class="sidebar-logo-btn" id="sidebar-home-btn" type="button" title="На главную (Активные задачи)">
+              <span class="sidebar-logo">To-Do <span>List</span></span>
+            </button>
           </div>
-          <button class="sidebar-collapse-btn" id="sidebar-collapse-btn" title="Свернуть панель (Ctrl+B)" type="button">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
-              <line x1="9" y1="3" x2="9" y2="21"></line>
-            </svg>
-          </button>
+          <div class="sidebar-header-actions">
+            <button class="sidebar-side-btn" id="sidebar-side-btn" title="Перенести панель направо (Ctrl+Shift+B)" aria-label="Перенести панель (Слева / Справа)" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="17 8 21 12 17 16"></polyline>
+                <polyline points="7 8 3 12 7 16"></polyline>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+              </svg>
+            </button>
+            <button class="sidebar-collapse-btn" id="sidebar-collapse-btn" title="Свернуть панель (Ctrl+B)" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                <line x1="9" y1="3" x2="9" y2="21"></line>
+              </svg>
+            </button>
+          </div>
         </div>
 
         <div class="sidebar-section">
@@ -248,6 +261,27 @@
             </div>
 
             <div class="popover-divider"></div>
+
+            <button class="popover-item" id="popover-sidebar-side-btn" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="17 8 21 12 17 16"></polyline>
+                <polyline points="7 8 3 12 7 16"></polyline>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+              </svg>
+              <span id="popover-sidebar-side-label">Панель справа</span>
+            </button>
+
+            <button class="popover-item" id="popover-hotkeys-btn" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2.5"></rect>
+                <line x1="6" y1="9" x2="6.01" y2="9"></line>
+                <line x1="10" y1="9" x2="10.01" y2="9"></line>
+                <line x1="14" y1="9" x2="14.01" y2="9"></line>
+                <line x1="18" y1="9" x2="18.01" y2="9"></line>
+                <line x1="7" y1="15" x2="17" y2="15"></line>
+              </svg>
+              <span>Горячие клавиши</span>
+            </button>
 
             <button class="popover-item" id="popover-changelog-btn" type="button">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -339,7 +373,7 @@
               <div class="header-top">
                 <div>
                   <p class="eyebrow" id="tasks-eyebrow">Мои задачи</p>
-                  <h1 class="mobile-only">To-Do <span>List</span></h1>
+                  <h1 class="mobile-only mobile-home-title" id="mobile-home-btn" role="button" tabindex="0" title="На главную">To-Do <span>List</span></h1>
                   <h1 class="desktop-only" id="desktop-view-title">Активные <span>задачи</span></h1>
                 </div>
 
@@ -405,10 +439,20 @@
                 <button class="clear-tag-filter-btn" id="clear-tag-filter-btn" type="button">Сбросить</button>
               </div>
 
-              <div class="stats">
-                <span class="stat">Всего: <strong id="stat-total">0</strong></span>
-                <span class="stat">Выполнено: <strong id="stat-done">0</strong></span>
-                <span class="stat">Осталось: <strong id="stat-left">0</strong></span>
+              <div class="stats-row" id="stats-row">
+                <div class="stats">
+                  <span class="stat">Всего: <strong id="stat-total">0</strong></span>
+                  <span class="stat">Выполнено: <strong id="stat-done">0</strong></span>
+                  <span class="stat">Осталось: <strong id="stat-left">0</strong></span>
+                </div>
+                <button class="sort-trigger-btn" id="sort-trigger-btn" type="button" title="Сортировка задач" aria-haspopup="listbox" aria-expanded="false">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="4" y1="6" x2="20" y2="6"></line>
+                    <line x1="4" y1="12" x2="14" y2="12"></line>
+                    <line x1="4" y1="18" x2="9" y2="18"></line>
+                  </svg>
+                  <span id="sort-trigger-label">Сортировка</span>
+                </button>
               </div>
             </header>
 
@@ -600,6 +644,31 @@
                       </button>
                     </div>
                   </div>
+
+                  <div class="settings-card-divider desktop-only"></div>
+
+                  <div class="settings-row desktop-only">
+                    <div class="settings-row-info">
+                      <span class="settings-row-title">Боковая панель</span>
+                      <span class="settings-row-desc">Расположение на экране (ширину можно тянуть за край)</span>
+                    </div>
+                    <div class="sidebar-side-segmented" role="radiogroup" aria-label="Положение боковой панели">
+                      <button class="sidebar-side-opt" data-sidebar-side="left" type="button">Слева</button>
+                      <button class="sidebar-side-opt" data-sidebar-side="right" type="button">Справа</button>
+                    </div>
+                  </div>
+
+                  <div class="settings-card-divider desktop-only"></div>
+
+                  <div class="settings-row desktop-only">
+                    <div class="settings-row-info">
+                      <span class="settings-row-title">Горячие клавиши</span>
+                      <span class="settings-row-desc">Быстрое управление с клавиатуры (переназначение скоро)</span>
+                    </div>
+                    <button class="settings-outline-btn" id="settings-hotkeys-btn" type="button">
+                      <span>Показать</span>
+                    </button>
+                  </div>
                 </div>
               </section>
 
@@ -715,7 +784,7 @@
                       <div class="settings-row-info">
                         <div class="version-title-line">
                           <span class="settings-row-title">Версия приложения</span>
-                          <span class="version-pill" id="app-version-badge">v1.10.0</span>
+                          <span class="version-pill" id="app-version-badge">v1.10.1</span>
                           <button class="changelog-link-btn" id="open-changelog-btn" type="button">Что нового</button>
                         </div>
                         <span class="settings-row-desc" id="update-status-desc">Проверка обновлений выполняется автоматически</span>
@@ -932,7 +1001,7 @@
           <p class="eyebrow" style="margin-bottom:4px">История версий</p>
           <h2 class="modal-title" style="text-align:left">Что нового</h2>
         </div>
-        <span class="version-pill" id="changelog-current-pill">v1.10.0</span>
+        <span class="version-pill" id="changelog-current-pill">v1.10.1</span>
       </div>
       <div class="changelog-list" id="changelog-list"></div>
       <button class="modal-close-btn" id="changelog-close-btn" type="button">Закрыть</button>
@@ -990,6 +1059,31 @@
   <!-- Поповер быстрого перехода к дате / месяцу на доске -->
   <div class="board-jump-popover hidden" id="board-jump-popover" role="dialog" aria-label="Перейти к дате"></div>
 
+  <!-- Плавающий поповер сортировки задач -->
+  <div class="sort-popover hidden" id="sort-popover" role="listbox" aria-label="Сортировка задач"></div>
+
+  <!-- Модальное окно шпаргалки по горячим клавишам -->
+  <div class="modal-overlay hidden" id="hotkeys-modal">
+    <div class="modal-card hotkeys-modal-card">
+      <div class="hotkeys-modal-head">
+        <div class="hotkeys-modal-title-wrap">
+          <p class="eyebrow" style="margin-bottom:4px">Управление</p>
+          <div class="hotkeys-title-row">
+            <h2 class="modal-title" style="text-align:left">Горячие клавиши</h2>
+            <span class="version-pill hotkeys-layout-pill">На любой раскладке</span>
+          </div>
+        </div>
+        <button class="modal-icon-close" id="hotkeys-close-btn" type="button" title="Закрыть (Esc)" aria-label="Закрыть">
+          <svg width="16" height="16" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+            <path d="M2.5 2.5l10 10M12.5 2.5l-10 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="hotkeys-modal-list" id="hotkeys-modal-list"></div>
+      <p class="hotkeys-modal-note">Настройка собственных сочетаний появится в следующем обновлении Настроек.</p>
+    </div>
+  </div>
+
 
   <!-- Плашка отмены удаления задачи (Undo) -->
   <div class="undo-toast hidden" id="undo-toast" role="status" aria-live="polite">
@@ -1034,6 +1128,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="firebase.js"></script>
   <script src="js/history.js"></script>
+  <script src="js/hotkeys.js"></script>
   <script src="js/dates.js"></script>
   <script src="js/priorities.js"></script>
   <script src="js/tags.js"></script>

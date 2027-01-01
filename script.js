@@ -353,25 +353,216 @@ let unsubTags = null;
 // ==========================================
 // 4. САЙДБАР (MINI-RAIL), МЕНЮ ПРОФИЛЯ, ТЕМА И НАВИГАЦИЯ
 // ==========================================
+const sidebarEl = document.getElementById("desktop-sidebar");
+const sidebarResizeHandle = document.getElementById("sidebar-resize-handle");
+const sidebarSideBtn = document.getElementById("sidebar-side-btn");
+const sidebarHomeBtn = document.getElementById("sidebar-home-btn");
+const mobileHomeBtn = document.getElementById("mobile-home-btn");
+const popoverSidebarSideBtn = document.getElementById("popover-sidebar-side-btn");
+const popoverSidebarSideLabel = document.getElementById("popover-sidebar-side-label");
+const popoverHotkeysBtn = document.getElementById("popover-hotkeys-btn");
+const settingsHotkeysBtn = document.getElementById("settings-hotkeys-btn");
+const sidebarSideOptBtns = document.querySelectorAll(".sidebar-side-opt");
+const hotkeysModal = document.getElementById("hotkeys-modal");
+const hotkeysCloseBtn = document.getElementById("hotkeys-close-btn");
+
+const SIDEBAR_MIN_W = 236;
+const SIDEBAR_MAX_W = 380;
+const SIDEBAR_DEFAULT_W = 268;
+const SIDEBAR_SNAP_COLLAPSE_W = 152;
+const SIDEBAR_SNAP_EXPAND_W = 132;
+
+function applySidebarWidth(width, save = false) {
+  const clamped = Math.round(Math.min(SIDEBAR_MAX_W, Math.max(SIDEBAR_MIN_W, Number(width) || SIDEBAR_DEFAULT_W)));
+  document.documentElement.style.setProperty("--sidebar-w", `${clamped}px`);
+  if (save) window.UserPrefs?.set("sidebarWidth", clamped);
+  return clamped;
+}
+
 function setSidebarCollapsed(collapsed) {
-  document.body.classList.toggle("sidebar-collapsed", collapsed);
-  localStorage.setItem("sidebar_collapsed", collapsed ? "true" : "false");
+  const clean = Boolean(collapsed);
+  document.body.classList.toggle("sidebar-collapsed", clean);
+  window.UserPrefs?.set("sidebarCollapsed", clean);
   if (sidebarCollapseBtn) {
-    sidebarCollapseBtn.title = collapsed ? "Развернуть панель (Ctrl+B)" : "Свернуть панель (Ctrl+B)";
+    sidebarCollapseBtn.title = clean ? "Развернуть панель (Ctrl+B)" : "Свернуть панель (Ctrl+B)";
   }
 }
 
-setSidebarCollapsed(localStorage.getItem("sidebar_collapsed") === "true");
+function setSidebarSide(side, save = true) {
+  const clean = side === "right" ? "right" : "left";
+  document.body.classList.toggle("sidebar-right", clean === "right");
+  if (save) window.UserPrefs?.set("sidebarSide", clean);
+
+  if (sidebarSideBtn) {
+    sidebarSideBtn.title = clean === "right"
+      ? "Перенести панель налево (Ctrl+Shift+B)"
+      : "Перенести панель направо (Ctrl+Shift+B)";
+  }
+  if (popoverSidebarSideLabel) {
+    popoverSidebarSideLabel.textContent = clean === "right" ? "Панель слева" : "Панель справа";
+  }
+  sidebarSideOptBtns.forEach((btn) => {
+    const active = btn.dataset.sidebarSide === clean;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-checked", String(active));
+  });
+}
+
+function toggleSidebarSide() {
+  const next = document.body.classList.contains("sidebar-right") ? "left" : "right";
+  setSidebarSide(next, true);
+}
+
+// Инициализация состояния боковой панели из UserPrefs
+applySidebarWidth(window.UserPrefs?.get("sidebarWidth") ?? SIDEBAR_DEFAULT_W, false);
+setSidebarCollapsed(Boolean(window.UserPrefs?.get("sidebarCollapsed")));
+setSidebarSide(window.UserPrefs?.get("sidebarSide") || "left", false);
 
 sidebarCollapseBtn?.addEventListener("click", () => {
   setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
 });
 
-document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b" && DeviceManager.isDesktop() && !appScreen.classList.contains("hidden")) {
+sidebarSideBtn?.addEventListener("click", () => {
+  toggleSidebarSide();
+});
+
+popoverSidebarSideBtn?.addEventListener("click", () => {
+  closeProfilePopover();
+  toggleSidebarSide();
+});
+
+sidebarSideOptBtns.forEach((btn) => {
+  btn.addEventListener("click", () => setSidebarSide(btn.dataset.sidebarSide, true));
+});
+
+// Ресайз боковой панели мышкой за внутреннюю границу (работает всегда:
+// сужение за порог сворачивает панель в Mini-Rail, вытягивание — разворачивает обратно,
+// двойной клик сбрасывает ширину на стандартную)
+if (sidebarResizeHandle) {
+  let resizing = false;
+  let didDrag = false;
+  let startX = 0;
+  let lastExpandedWidth = applySidebarWidth(window.UserPrefs?.get("sidebarWidth") ?? SIDEBAR_DEFAULT_W, false);
+
+  sidebarResizeHandle.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !DeviceManager.isDesktop()) return;
     e.preventDefault();
-    setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
+    resizing = true;
+    didDrag = false;
+    startX = e.clientX;
+    lastExpandedWidth = applySidebarWidth(window.UserPrefs?.get("sidebarWidth") ?? SIDEBAR_DEFAULT_W, false);
+    document.body.classList.add("is-sidebar-resizing");
+    sidebarResizeHandle.setPointerCapture?.(e.pointerId);
+  });
+
+  sidebarResizeHandle.addEventListener("pointermove", (e) => {
+    if (!resizing) return;
+    if (!didDrag && Math.abs(e.clientX - startX) < 3) return;
+    didDrag = true;
+
+    const isRight = document.body.classList.contains("sidebar-right");
+    const isCollapsed = document.body.classList.contains("sidebar-collapsed");
+    const rawWidth = isRight ? (window.innerWidth - e.clientX) : e.clientX;
+
+    if (!isCollapsed) {
+      if (rawWidth < SIDEBAR_SNAP_COLLAPSE_W) {
+        document.body.classList.add("sidebar-collapsed");
+        if (sidebarCollapseBtn) sidebarCollapseBtn.title = "Развернуть панель (Ctrl+B)";
+      } else {
+        lastExpandedWidth = applySidebarWidth(rawWidth, false);
+      }
+    } else if (rawWidth > SIDEBAR_SNAP_EXPAND_W) {
+      document.body.classList.remove("sidebar-collapsed");
+      if (sidebarCollapseBtn) sidebarCollapseBtn.title = "Свернуть панель (Ctrl+B)";
+      lastExpandedWidth = applySidebarWidth(rawWidth, false);
+    }
+  });
+
+  const stopResize = (e) => {
+    if (!resizing) return;
+    resizing = false;
+    document.body.classList.remove("is-sidebar-resizing");
+    if (e && sidebarResizeHandle.hasPointerCapture?.(e.pointerId)) {
+      sidebarResizeHandle.releasePointerCapture(e.pointerId);
+    }
+    if (didDrag) {
+      const collapsedNow = document.body.classList.contains("sidebar-collapsed");
+      setSidebarCollapsed(collapsedNow);
+      if (!collapsedNow) {
+        applySidebarWidth(lastExpandedWidth, true);
+      }
+    }
+  };
+
+  sidebarResizeHandle.addEventListener("pointerup", stopResize);
+  sidebarResizeHandle.addEventListener("pointercancel", stopResize);
+  sidebarResizeHandle.addEventListener("dblclick", (e) => {
+    e.preventDefault();
+    setSidebarCollapsed(false);
+    lastExpandedWidth = applySidebarWidth(SIDEBAR_DEFAULT_W, true);
+  });
+}
+
+function goHome() {
+  closeProfilePopover();
+  closeSortPopover();
+  window.TagUI?.closePopover();
+  window.DatePickerUI?.closePopover();
+  window.PriorityUI?.closePopover();
+  window.BoardUI?.closeJumpPopover();
+
+  const homeTab = window.UserPrefs?.get("homeTab") || "active";
+  filterState.status = homeTab;
+  window.FilterEngine.clearTagFilters(filterState);
+  if ((filterState.search || "").trim()) {
+    setSearchQuery("", "reset");
   }
+  syncComposerInheritedTags(true);
+  syncComposerInheritedDue(true);
+  visibleCount = 10;
+
+  if (activePage !== "tasks") {
+    showPage("tasks", { skipHistory: true });
+  } else {
+    updateFilterUI();
+  }
+  render();
+  window.HistoryManager?.sync();
+}
+
+sidebarHomeBtn?.addEventListener("click", goHome);
+mobileHomeBtn?.addEventListener("click", goHome);
+mobileHomeBtn?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    goHome();
+  }
+});
+
+// Модалка горячих клавиш
+function openHotkeysModal(fromHistory = false) {
+  closeProfilePopover();
+  closeSortPopover();
+  window.HotkeyManager?.renderCheatsheet?.();
+  hotkeysModal?.classList.remove("hidden");
+  if (fromHistory !== true) {
+    window.HistoryManager?.push();
+  }
+}
+
+function closeHotkeysModal(fromHistory = false) {
+  const wasOpen = Boolean(hotkeysModal && !hotkeysModal.classList.contains("hidden"));
+  hotkeysModal?.classList.add("hidden");
+  if (wasOpen && fromHistory !== true) {
+    window.HistoryManager?.notifyModalClosed();
+  }
+}
+
+popoverHotkeysBtn?.addEventListener("click", () => openHotkeysModal(false));
+settingsHotkeysBtn?.addEventListener("click", () => openHotkeysModal(false));
+hotkeysCloseBtn?.addEventListener("click", () => closeHotkeysModal(false));
+hotkeysModal?.addEventListener("click", (e) => {
+  if (e.target === hotkeysModal) closeHotkeysModal(false);
 });
 
 function closeProfilePopover() {
@@ -1505,13 +1696,172 @@ function updateDesktopHeader() {
   desktopViewTitle.innerHTML = titles[filterState.status] || titles.active;
 }
 
+
+// ==========================================
+// СОРТИРОВКА ЗАДАЧ (UserPrefs.sortBy)
+// ==========================================
+const SORT_OPTIONS = [
+  { id: "default", label: "По умолчанию", shortLabel: "Сортировка", hint: "Закреп и приоритет" },
+  { id: "priority", label: "По приоритету", shortLabel: "Приоритет", hint: "P1 → P3 → без" },
+  { id: "due", label: "По сроку", shortLabel: "По сроку", hint: "Сначала ближайшие" },
+  { id: "newest", label: "Сначала новые", shortLabel: "Новые", hint: "По дате создания" },
+  { id: "oldest", label: "Сначала старые", shortLabel: "Старые", hint: "По дате создания" },
+  { id: "alpha", label: "По алфавиту", shortLabel: "А → Я", hint: "По названию" }
+];
+
+const sortTriggerBtn = document.getElementById("sort-trigger-btn");
+const sortTriggerLabel = document.getElementById("sort-trigger-label");
+const sortPopoverEl = document.getElementById("sort-popover");
+let currentSortBy = SORT_OPTIONS.some((o) => o.id === window.UserPrefs?.get("sortBy"))
+  ? window.UserPrefs.get("sortBy")
+  : "default";
+
+function syncSortTriggerUI() {
+  if (!sortTriggerBtn || !sortTriggerLabel) return;
+  const opt = SORT_OPTIONS.find((o) => o.id === currentSortBy) || SORT_OPTIONS[0];
+  sortTriggerLabel.textContent = opt.shortLabel;
+  sortTriggerBtn.classList.toggle("is-custom", currentSortBy !== "default");
+  sortTriggerBtn.title = `Сортировка: ${opt.label}`;
+}
+
+function isSortPopoverOpen() {
+  return Boolean(sortPopoverEl && !sortPopoverEl.classList.contains("hidden"));
+}
+
+function closeSortPopover() {
+  sortPopoverEl?.classList.add("hidden");
+  sortTriggerBtn?.setAttribute("aria-expanded", "false");
+}
+
+function renderSortPopover() {
+  if (!sortPopoverEl) return;
+  sortPopoverEl.innerHTML = SORT_OPTIONS.map((opt) => {
+    const active = opt.id === currentSortBy;
+    return `
+      <button class="sort-option ${active ? "active" : ""}" data-sort-id="${opt.id}" type="button" role="option" aria-selected="${String(active)}">
+        <span class="sort-option-text">
+          <span class="sort-option-label">${opt.label}</span>
+          <span class="sort-option-hint">${opt.hint}</span>
+        </span>
+        <svg class="sort-option-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </button>
+    `;
+  }).join("");
+
+  sortPopoverEl.querySelectorAll("[data-sort-id]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      currentSortBy = btn.dataset.sortId || "default";
+      window.UserPrefs?.set("sortBy", currentSortBy);
+      syncSortTriggerUI();
+      closeSortPopover();
+      render();
+    });
+  });
+}
+
+function openSortPopover() {
+  if (!sortPopoverEl || !sortTriggerBtn) return;
+  closeProfilePopover();
+  window.TagUI?.closePopover();
+  window.DatePickerUI?.closePopover();
+  window.PriorityUI?.closePopover();
+  window.BoardUI?.closeJumpPopover();
+
+  renderSortPopover();
+  sortPopoverEl.style.visibility = "hidden";
+  sortPopoverEl.classList.remove("hidden");
+
+  const rect = sortTriggerBtn.getBoundingClientRect();
+  const popW = sortPopoverEl.offsetWidth || 216;
+  const popH = sortPopoverEl.offsetHeight || 250;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  let left = rect.right - popW;
+  if (left < 10) left = Math.max(10, rect.left);
+  if (left + popW > vw - 10) left = Math.max(10, vw - popW - 10);
+
+  let top = rect.bottom + 6;
+  if (top + popH > vh - 10) top = Math.max(10, rect.top - popH - 6);
+
+  sortPopoverEl.style.left = `${Math.round(left)}px`;
+  sortPopoverEl.style.top = `${Math.round(top)}px`;
+  sortPopoverEl.style.visibility = "visible";
+  sortTriggerBtn.setAttribute("aria-expanded", "true");
+}
+
+sortTriggerBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (isSortPopoverOpen()) closeSortPopover();
+  else openSortPopover();
+});
+
+document.addEventListener("pointerdown", (e) => {
+  if (!isSortPopoverOpen()) return;
+  if (sortPopoverEl?.contains(e.target) || sortTriggerBtn?.contains(e.target)) return;
+  closeSortPopover();
+});
+
+window.addEventListener("resize", closeSortPopover);
+syncSortTriggerUI();
+
+function applySortOrder(listItems, status) {
+  const baseSorted = window.PriorityService
+    ? window.PriorityService.sortTodos(listItems, status)
+    : listItems.slice();
+
+  if (currentSortBy === "default") return baseSorted;
+
+  const getPrioRank = (t) => {
+    const n = window.PriorityService ? window.PriorityService.normalize(t?.priority) : null;
+    return n === null ? 99 : n;
+  };
+  const getCreatedMs = (t) => {
+    const ts = Date.parse(t?.created_at || "");
+    return Number.isNaN(ts) ? 0 : ts;
+  };
+
+  return baseSorted.slice().sort((a, b) => {
+    if (Boolean(a.done) !== Boolean(b.done)) return a.done ? 1 : -1;
+    if (!a.done && Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+
+    if (currentSortBy === "priority") {
+      const diff = getPrioRank(a) - getPrioRank(b);
+      if (diff !== 0) return diff;
+      return getCreatedMs(b) - getCreatedMs(a);
+    }
+    if (currentSortBy === "due") {
+      const da = a.due_date || "";
+      const db = b.due_date || "";
+      if (da !== db) {
+        if (!da) return 1;
+        if (!db) return -1;
+        return da < db ? -1 : 1;
+      }
+      const pd = getPrioRank(a) - getPrioRank(b);
+      return pd !== 0 ? pd : getCreatedMs(b) - getCreatedMs(a);
+    }
+    if (currentSortBy === "newest") {
+      return getCreatedMs(b) - getCreatedMs(a);
+    }
+    if (currentSortBy === "oldest") {
+      return getCreatedMs(a) - getCreatedMs(b);
+    }
+    if (currentSortBy === "alpha") {
+      return String(a.text || "").localeCompare(String(b.text || ""), "ru", { sensitivity: "base" });
+    }
+    return 0;
+  });
+}
+
 function render() {
   const excluded = window.TaskUI.getPendingDeleteIds();
   const stats = window.FilterEngine.getStats(todos, tags, excluded);
   const rawVisible = window.FilterEngine.getVisibleTodos(todos, filterState, stats.validIdSet, excluded, tags);
-  const visible = window.PriorityService
-    ? window.PriorityService.sortTodos(rawVisible, filterState.status)
-    : rawVisible;
+  const visible = applySortOrder(rawVisible, filterState.status);
 
   statTotal.textContent = stats.total;
   statDone.textContent = stats.done;
@@ -1554,6 +1904,7 @@ function render() {
       if (list.children.length > 0) list.innerHTML = "";
       window.BoardUI.renderBoard(visible, stats.validIdSet, completedScheduled);
       window.TaskUI.syncScrollShadow();
+      window.HistoryManager?.sync();
       return;
     }
 
@@ -1562,6 +1913,7 @@ function render() {
     if (list.children.length > 0) list.innerHTML = "";
     window.CalendarUI?.renderMonth(visible, stats.validIdSet, completedScheduled);
     window.TaskUI.syncScrollShadow();
+    window.HistoryManager?.sync();
     return;
   }
 
@@ -1617,6 +1969,7 @@ function render() {
     });
     list.appendChild(li);
     window.TaskUI.syncScrollShadow();
+    window.HistoryManager?.sync();
     return;
   }
 
@@ -1652,6 +2005,7 @@ function render() {
   window.TaskUI.syncList(list, shown, stats.validIdSet, loadMoreNode);
 
   window.TaskUI.syncScrollShadow();
+  window.HistoryManager?.sync();
 }
 
 async function updateTodoFields(todoId, fields) {
@@ -1748,7 +2102,8 @@ function isAnyModalOpen() {
     !guestWarningModal?.classList.contains("hidden") ||
     !document.getElementById("tag-modal")?.classList.contains("hidden") ||
     !document.getElementById("changelog-modal")?.classList.contains("hidden") ||
-    !pwaManageModal?.classList.contains("hidden")
+    !pwaManageModal?.classList.contains("hidden") ||
+    !hotkeysModal?.classList.contains("hidden")
   );
 }
 
@@ -1770,76 +2125,172 @@ function focusSearchInput() {
   }
 }
 
-document.addEventListener("keydown", (e) => {
-  // Ctrl+K / Cmd+K — быстрый фокус в поиск
-  if ((e.ctrlKey || e.metaKey) && e.code === "KeyK" && !isAnyModalOpen()) {
-    e.preventDefault();
-    focusSearchInput();
-    return;
+function navigateToStatusFilter(nextStatus) {
+  filterState.status = nextStatus;
+  syncComposerInheritedDue(true);
+  visibleCount = 10;
+  if (activePage !== "tasks") {
+    showPage("tasks", { skipHistory: true });
+  } else {
+    updateFilterUI();
   }
+  render();
+  window.HistoryManager?.sync();
+}
 
-  if (e.key === "Escape") {
-    if (window.TaskUI.cancelActiveEdit()) return;
-    if (document.activeElement === searchInput || document.activeElement === mobileSearchInput) {
-      if ((filterState.search || "").trim()) {
-        setSearchQuery("", "reset");
-        return;
-      }
-      document.activeElement.blur();
-      if (!DeviceManager.isDesktop()) {
-        mobileSearchBar?.classList.add("hidden");
-        syncSearchControlsUI();
-      }
-      return;
-    }
-    closeResetPasswordModal();
+function handleLayeredEscape() {
+  // Слой 1: активное редактирование текста или заметки
+  if (window.TaskUI.cancelActiveEdit()) return;
+
+  // Слой 2: открытый выпадающий поповер (закрываем только верхний слой, не трогая модалки)
+  const hadOpenPopover = Boolean(
+    isSortPopoverOpen() ||
+    (profilePopover && !profilePopover.classList.contains("hidden")) ||
+    !document.getElementById("tag-popover")?.classList.contains("hidden") ||
+    !document.getElementById("hashtag-suggest")?.classList.contains("hidden") ||
+    !document.getElementById("date-popover")?.classList.contains("hidden") ||
+    !document.getElementById("priority-popover")?.classList.contains("hidden") ||
+    !document.getElementById("board-jump-popover")?.classList.contains("hidden")
+  );
+  if (hadOpenPopover) {
+    closeSortPopover();
     closeProfilePopover();
     window.TagUI.closePopover();
     window.TagUI.closeHashtagSuggest();
     window.DatePickerUI?.closePopover();
     window.PriorityUI?.closePopover();
     window.BoardUI?.closeJumpPopover();
-    window.BoardUI?.closeInlineAdd(true);
-    window.CalendarUI?.closeQuickAdd(true);
-    if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
-      collapseComposer(false);
-    }
-    window.TagUI.closeModal(false);
-    UpdateManager.closeChangelogModal(false);
-    closePwaManageModal(false);
     return;
   }
 
-  // Одноклавишные хоткеи на ПК (только когда фокус не в поле ввода и нет открытых модалок)
-  if (!isEditableElement(document.activeElement) && !isAnyModalOpen() && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    if (e.key === "/" || (e.code === "Slash" && !e.shiftKey)) {
-      e.preventDefault();
-      focusSearchInput();
+  // Слой 3: поле поиска (первый Esc очищает запрос, второй — снимает фокус)
+  if (document.activeElement === searchInput || document.activeElement === mobileSearchInput) {
+    if ((filterState.search || "").trim()) {
+      setSearchQuery("", "reset");
       return;
     }
-    if (e.code === "KeyN") {
-      e.preventDefault();
-      if (activePage !== "tasks") showPage("tasks");
-      if (window.BoardUI?.isBoardActive(filterState.status)) {
-        window.BoardUI.openTodayQuickAdd();
-      } else if (window.BoardUI?.isMonthActive(filterState.status)) {
-        window.CalendarUI?.openQuickAddFromHotkey();
-      } else {
-        expandComposer(true);
-      }
-      return;
+    document.activeElement.blur();
+    if (!DeviceManager.isDesktop()) {
+      mobileSearchBar?.classList.add("hidden");
+      syncSearchControlsUI();
     }
+    return;
   }
 
-  if (
-    e.key === "Enter" &&
-    !authScreen.classList.contains("hidden") &&
-    resetPasswordModal?.classList.contains("hidden") &&
-    guestWarningModal?.classList.contains("hidden")
-  ) {
-    authSubmit.click();
+  // Слой 4: инлайн-формы быстрого добавления или пустой раскрытый композер
+  const hadBoardQuick = Boolean(document.querySelector("#upcoming-board .board-quick-form"));
+  const hadCalQuick = Boolean(document.querySelector("#upcoming-calendar .board-quick-form"));
+  if (hadBoardQuick) {
+    window.BoardUI?.closeInlineAdd(true);
+    return;
+  }
+  if (hadCalQuick) {
+    window.CalendarUI?.closeQuickAdd(true);
+    return;
+  }
+  if (composerEl?.classList.contains("is-expanded") && !input.value.trim()) {
+    collapseComposer(false);
+    return;
+  }
+
+  // Слой 5: открытые модальные окна
+  if (hotkeysModal && !hotkeysModal.classList.contains("hidden")) {
+    closeHotkeysModal(false);
+    return;
+  }
+  if (pwaManageModal && !pwaManageModal.classList.contains("hidden")) {
+    closePwaManageModal(false);
+    return;
+  }
+  if (!document.getElementById("changelog-modal")?.classList.contains("hidden")) {
+    UpdateManager.closeChangelogModal(false);
+    return;
+  }
+  if (!document.getElementById("tag-modal")?.classList.contains("hidden")) {
+    window.TagUI.closeModal(false);
+    return;
+  }
+  closeResetPasswordModal();
+}
+
+window.HotkeyManager?.init({
+  isAppActive: () => !appScreen.classList.contains("hidden"),
+  isAnyModalOpen: () => isAnyModalOpen(),
+  isHotkeysModalOpen: () => Boolean(hotkeysModal && !hotkeysModal.classList.contains("hidden")),
+  isDesktop: () => DeviceManager.isDesktop(),
+  onEscape: () => handleLayeredEscape(),
+  onAuthEnter: () => {
+    if (
+      !authScreen.classList.contains("hidden") &&
+      resetPasswordModal?.classList.contains("hidden") &&
+      guestWarningModal?.classList.contains("hidden")
+    ) {
+      authSubmit.click();
+      return true;
+    }
+    return false;
+  },
+  onAction: (actionId) => {
+    switch (actionId) {
+      case "search":
+        focusSearchInput();
+        return true;
+      case "newTask":
+        if (activePage !== "tasks") showPage("tasks");
+        if (window.BoardUI?.isBoardActive(filterState.status)) {
+          window.BoardUI.openTodayQuickAdd();
+        } else if (window.BoardUI?.isMonthActive(filterState.status)) {
+          window.CalendarUI?.openQuickAddFromHotkey();
+        } else {
+          expandComposer(true);
+        }
+        return true;
+      case "toggleSidebar":
+        setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
+        return true;
+      case "mirrorSidebar":
+        toggleSidebarSide();
+        return true;
+      case "goToday":
+        navigateToStatusFilter("today");
+        return true;
+      case "goUpcoming":
+        navigateToStatusFilter("upcoming");
+        return true;
+      case "goActive":
+        navigateToStatusFilter("active");
+        return true;
+      case "goAll":
+        navigateToStatusFilter("all");
+        return true;
+      case "goDone":
+        navigateToStatusFilter("done");
+        return true;
+      case "goSettings":
+        closeProfilePopover();
+        showPage(activePage === "settings" ? "tasks" : "settings");
+        return true;
+      case "viewList":
+      case "viewBoard":
+      case "viewMonth": {
+        if (activePage !== "tasks" || filterState.status !== "upcoming") return false;
+        const map = { viewList: "list", viewBoard: "board", viewMonth: "month" };
+        window.BoardUI?.setMode(map[actionId]);
+        return true;
+      }
+      case "showHotkeys":
+        if (hotkeysModal && !hotkeysModal.classList.contains("hidden")) {
+          closeHotkeysModal(false);
+        } else {
+          openHotkeysModal(false);
+        }
+        return true;
+      default:
+        return false;
+    }
   }
 });
+
 composerIdleHintBtn?.addEventListener("click", (e) => {
   e.stopPropagation();
   expandComposer(true);
@@ -2012,6 +2463,9 @@ function getActiveHistoryModal() {
   if (pwaManageModal && !pwaManageModal.classList.contains("hidden")) {
     return { type: "pwa-manage" };
   }
+  if (hotkeysModal && !hotkeysModal.classList.contains("hidden")) {
+    return { type: "hotkeys" };
+  }
   if (!document.getElementById("tag-modal")?.classList.contains("hidden")) {
     return { type: "tag", editId: window.TagUI.getEditingTagId?.() || null };
   }
@@ -2034,6 +2488,7 @@ window.HistoryManager.init({
 
     // Закрываем временные оверлеи и редактирование
     closeProfilePopover();
+    closeSortPopover();
     window.TagUI.closePopover();
     window.TagUI.closeHashtagSuggest();
     window.DatePickerUI?.closePopover();
@@ -2065,12 +2520,15 @@ window.HistoryManager.init({
     const modalType = snap.modal?.type || null;
     if (modalType !== "changelog") UpdateManager.closeChangelogModal(true);
     if (modalType !== "pwa-manage") closePwaManageModal(true);
+    if (modalType !== "hotkeys") closeHotkeysModal(true);
     if (modalType !== "tag") window.TagUI.closeModal(true);
 
     if (modalType === "changelog") {
       UpdateManager.openChangelogModal(true);
     } else if (modalType === "pwa-manage") {
       openPwaManageModal(true);
+    } else if (modalType === "hotkeys") {
+      openHotkeysModal(true);
     } else if (modalType === "tag") {
       const editId = snap.modal?.editId || null;
       if (!editId || validIds.has(editId)) {
@@ -2167,8 +2625,20 @@ window.TagUI.init({
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.10.0",
+  FALLBACK_VERSION: "1.10.1",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.10.1",
+      date: "01.01.2027",
+      title: "Кастомизация панели, сортировка, авто-история и горячие клавиши",
+      items: [
+        "Боковая панель на ПК получила ресайз мышкой за край (двойной клик возвращает стандартную ширину) и зеркальный перенос «Слева ⇄ Справа» (в шапке панели, меню профиля и Настройках).",
+        "Клик по логотипу «To-Do List» мгновенно возвращает на главную вкладку «Активные» со сбросом фильтров.",
+        "Боковые кнопки мыши (Mouse4 / Mouse5) и свайп назад переведены на авто-адаптивную историю: откатывают переходы между «Список / Доска / Месяц», перелистывание месяцев и модалки.",
+        "Добавлена сортировка задач в списке (по умолчанию, по приоритету, по сроку, новые, старые, по алфавиту) с сохранением выбора.",
+        "Вынесена модульная система горячих клавиш (работает на любой раскладке, без залипаний): Ctrl+B, Ctrl+Shift+B, Ctrl+K / /, N, 1–3 в «Предстоящих», Alt+1–5, Alt+S и шпаргалка по клавише ?, а также послойное закрытие по Esc."
+      ]
+    },
     {
       version: "1.10.0",
       date: "31.12.2026",

@@ -624,6 +624,7 @@ window.BoardUI = (() => {
     window.TagUI?.closePopover();
     window.DatePickerUI?.closePopover();
     window.PriorityUI?.closePopover();
+    document.getElementById("sort-popover")?.classList.add("hidden");
 
     if (mode === "month") {
       const mv = window.CalendarUI?.getViewMonthYear?.();
@@ -1590,6 +1591,15 @@ window.BoardUI = (() => {
 
     setupDragAndDrop();
     syncControlsUI();
+
+    window.HistoryManager?.registerProvider?.("upcomingView", {
+      capture: (base) => (base.page === "tasks" && base.status === "upcoming" ? mode : null),
+      apply: (val, snap) => {
+        if (snap?.page === "tasks" && snap?.status === "upcoming" && val) {
+          setMode(val, true);
+        }
+      }
+    });
   }
 
   return {

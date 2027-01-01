@@ -1575,6 +1575,33 @@ window.CalendarUI = (() => {
     });
     syncSidePanelVisibility();
 
+    window.HistoryManager?.registerProvider?.("calendarMonth", {
+      capture: (base) => {
+        if (base.page === "tasks" && base.status === "upcoming" && window.BoardUI?.getMode?.() === "month") {
+          return { year: viewYear, month: viewMonth };
+        }
+        return null;
+      },
+      apply: (val, snap) => {
+        if (
+          val &&
+          typeof val.year === "number" &&
+          typeof val.month === "number" &&
+          snap?.page === "tasks" &&
+          snap?.status === "upcoming"
+        ) {
+          viewYear = val.year;
+          viewMonth = val.month;
+          const today = getTodayDate();
+          if (viewYear === today.getFullYear() && viewMonth === today.getMonth()) {
+            selectedDateKey = getTodayKey();
+          } else {
+            selectedDateKey = toDateKey(new Date(viewYear, viewMonth, 1));
+          }
+        }
+      }
+    });
+
     setupDragAndDrop();
 
     window.addEventListener("resize", () => {

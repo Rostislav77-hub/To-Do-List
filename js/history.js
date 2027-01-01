@@ -1,16 +1,23 @@
 // ==========================================
-// МОДУЛЬ НАВИГАЦИИ И БОКОВЫХ КНОПОК МЫШИ (HistoryManager)
-// Независим от конкретных экранов: работает со снимками состояния через History API
-// Поддерживает Mouse4/Mouse5 на ПК и нативный свайп «Назад» в PWA
+// МОДУЛЬ НАВИГАЦИИ И БОКОВЫХ КНОПОК МЫШИ (HistoryManager — v1.10.1)
+// Авто-адаптивная история на базе History API с реестром провайдеров.
+// Любой новый модуль регистрирует capture/apply один раз и автоматически
+// работает с Mouse4/Mouse5 на ПК и нативным свайпом «Назад» в PWA.
 // ==========================================
 window.HistoryManager = (() => {
   let ctx = null;
+  let initialized = false;
+  let pendingStart = false;
   let started = false;
   let restoring = false;
   let ignoreNextPop = false;
+  let pendingBackTimer = null;
   let seq = 0;
   let lastSnapshot = null;
   let lastSerialized = "";
+
+  // Реестр подключаемых модулей: key -> { capture(baseSnap), apply(value, fullSnap) }
+  const providers = new Map();
 
   function serialize(snap) {
     try {
@@ -30,7 +37,34 @@ window.HistoryManager = (() => {
 
   function safeCapture() {
     if (!ctx || typeof ctx.captureState !== "function") return null;
-    return clone(ctx.captureState());
+    const base = clone(ctx.captureState()) || {};
+    if (providers.size > 0) {
+      const ext = {};
+      providers.forEach((prov, key) => {
+        if (typeof prov.capture === "function") {
+          try {
+            const val = prov.capture(base);
+            if (val !== undefined) ext[key] = clone(val);
+          } catch {}
+        }
+      });
+      base.__ext = ext;
+    }
+    return base;
+  }
+
+  function applyFullSnapshot(targetSnap) {
+    // 1. Сначала применяем провайдеры (например, режим Доска/Месяц и месяц календаря)
+    const ext = targetSnap?.__ext || {};
+    providers.forEach((prov, key) => {
+      if (typeof prov.apply === "function") {
+        try {
+          prov.apply(ext[key], targetSnap);
+        } catch {}
+      }
+    });
+    // 2. Затем восстанавливаем базовый экран и запускаем единый рендер
+    ctx?.applyState?.(targetSnap);
   }
 
   function isAppReady() {
@@ -39,8 +73,29 @@ window.HistoryManager = (() => {
     return true;
   }
 
+  function clearPendingBack() {
+    ignoreNextPop = false;
+    if (pendingBackTimer) {
+      clearTimeout(pendingBackTimer);
+      pendingBackTimer = null;
+    }
+  }
+
+  function registerProvider(key, provider) {
+    if (!key || !provider) return;
+    providers.set(String(key), provider);
+    if (started && !restoring) {
+      replace();
+    }
+  }
+
   function start() {
-    if (!ctx || !isAppReady()) return;
+    if (!ctx) {
+      pendingStart = true;
+      return;
+    }
+    if (!isAppReady()) return;
+    pendingStart = false;
     const snap = safeCapture();
     if (!snap) return;
 
@@ -48,7 +103,6 @@ window.HistoryManager = (() => {
     lastSerialized = serialize(snap);
 
     if (started) {
-      // Обновляем текущую запись без создания дубля
       try {
         window.history.replaceState({ __todoApp: true, seq: seq || 1, snapshot: snap }, "");
       } catch {}
@@ -68,15 +122,16 @@ window.HistoryManager = (() => {
   }
 
   function reset() {
+    pendingStart = false;
     started = false;
     restoring = false;
-    ignoreNextPop = false;
+    clearPendingBack();
     lastSnapshot = null;
     lastSerialized = "";
   }
 
   function push() {
-    if (!started || restoring || !isAppReady()) return;
+    if (!started || restoring || ignoreNextPop || !isAppReady()) return;
     const snap = safeCapture();
     if (!snap) return;
 
@@ -90,6 +145,11 @@ window.HistoryManager = (() => {
     try {
       window.history.pushState({ __todoApp: true, seq, snapshot: snap }, "");
     } catch {}
+  }
+
+  // Авто-синк: безопасно вызывается из render()/showPage() — сам фиксирует любое изменение маршрута
+  function sync() {
+    push();
   }
 
   function replace() {
@@ -120,10 +180,16 @@ window.HistoryManager = (() => {
         lastSerialized = serialize(snap);
       }
       ignoreNextPop = true;
+      if (pendingBackTimer) clearTimeout(pendingBackTimer);
+      pendingBackTimer = setTimeout(() => {
+        ignoreNextPop = false;
+        pendingBackTimer = null;
+      }, 180);
+
       try {
         window.history.back();
       } catch {
-        ignoreNextPop = false;
+        clearPendingBack();
       }
     } else {
       replace();
@@ -137,7 +203,7 @@ window.HistoryManager = (() => {
 
     // Если это программный откат после ручного закрытия модалки — просто синхронизируем указатель
     if (ignoreNextPop) {
-      ignoreNextPop = false;
+      clearPendingBack();
       if (st && st.__todoApp && st.snapshot) {
         lastSnapshot = clone(st.snapshot);
         lastSerialized = serialize(lastSnapshot);
@@ -176,7 +242,7 @@ window.HistoryManager = (() => {
 
       restoring = true;
       try {
-        ctx?.applyState?.(targetSnap);
+        applyFullSnapshot(targetSnap);
       } finally {
         restoring = false;
       }
@@ -185,7 +251,13 @@ window.HistoryManager = (() => {
 
   function init(context) {
     ctx = context;
-    window.addEventListener("popstate", onPopState);
+    if (!initialized) {
+      initialized = true;
+      window.addEventListener("popstate", onPopState);
+    }
+    if (pendingStart && !started) {
+      start();
+    }
   }
 
   function isRestoring() {
@@ -194,9 +266,11 @@ window.HistoryManager = (() => {
 
   return {
     init,
+    registerProvider,
     start,
     reset,
     push,
+    sync,
     replace,
     notifyModalClosed,
     isRestoring

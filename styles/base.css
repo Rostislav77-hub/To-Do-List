@@ -2047,6 +2047,16 @@ header h1 span {
   background: rgba(232, 168, 56, 0.05);
 }
 
+/* Блокируем прокрутку фона, когда открыта любая модалка */
+html:has(.modal-overlay:not(.hidden)),
+body:has(.modal-overlay:not(.hidden)) {
+  overflow: hidden !important;
+}
+
+body:has(.modal-overlay:not(.hidden)) .tasks-scroll-area {
+  overflow: hidden !important;
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -2056,6 +2066,7 @@ header h1 span {
   display: flex;
   justify-content: center;
   padding: 16px;
+  overscroll-behavior: contain;
   animation: fadeIn 0.2s ease;
 }
 
@@ -2707,7 +2718,31 @@ header h1 span {
   gap: 14px;
   max-height: 54vh;
   overflow-y: auto;
-  padding-right: 4px;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--border) 95%, var(--muted) 22%) transparent;
+}
+
+.changelog-list::-webkit-scrollbar,
+.hotkeys-modal-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.changelog-list::-webkit-scrollbar-track,
+.hotkeys-modal-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.changelog-list::-webkit-scrollbar-thumb,
+.hotkeys-modal-list::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--border) 90%, var(--muted) 24%);
+  border-radius: 999px;
+}
+
+.changelog-list::-webkit-scrollbar-thumb:hover,
+.hotkeys-modal-list::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted) 65%, var(--border));
 }
 
 .changelog-entry {
@@ -3966,9 +4001,9 @@ body.status-today .todo-act-btn.unschedule-btn {
 
 /* В режимах «Доска» и «Месяц» освобождаем верхнюю область от дублирующего композера и статов */
 body.is-board-view #task-composer,
-body.is-board-view .tasks-header .stats,
+body.is-board-view .tasks-header .stats-row,
 body.is-month-view #task-composer,
-body.is-month-view .tasks-header .stats {
+body.is-month-view .tasks-header .stats-row {
   display: none;
 }
 
@@ -6225,4 +6260,304 @@ body.device-desktop .upcoming-calendar.is-side-collapsed .cal-desktop-side {
   font-size: 0.82rem;
   color: var(--muted);
   opacity: 0.82;
+}
+
+/* =========================================
+   СОРТИРОВКА ЗАДАЧ, НАСТРОЙКИ ПАНЕЛИ И ШПАРГАЛКА ХОТКЕЕВ (v1.10.1)
+   ========================================= */
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.stats-row .stats {
+  margin-top: 0;
+}
+
+.sort-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 31px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.sort-trigger-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--text);
+}
+
+.sort-trigger-btn.is-custom {
+  border-color: color-mix(in srgb, var(--accent) 46%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+}
+
+.sort-popover {
+  position: fixed;
+  z-index: 268;
+  width: 224px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--border) 92%, var(--text) 6%);
+  background: color-mix(in srgb, var(--surface) 97%, var(--bg));
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: popoverFade 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme="light"] .sort-popover {
+  box-shadow: 0 14px 36px rgba(15, 14, 23, 0.14);
+}
+
+.sort-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.sort-option:hover {
+  background: var(--bg);
+}
+
+.sort-option.active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.sort-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sort-option-label {
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.sort-option-hint {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.sort-option.active .sort-option-hint {
+  color: color-mix(in srgb, var(--accent) 78%, var(--muted));
+}
+
+.sort-option-check {
+  flex-shrink: 0;
+  opacity: 0;
+  color: var(--accent);
+}
+
+.sort-option.active .sort-option-check {
+  opacity: 1;
+}
+
+/* Переключатель положения боковой панели в Настройках */
+.sidebar-side-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.sidebar-side-opt {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-side-opt:hover {
+  color: var(--text);
+}
+
+.sidebar-side-opt.active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+/* Модалка-шпаргалка горячих клавиш */
+.hotkeys-modal-card {
+  max-width: 490px;
+  width: 100%;
+  text-align: left;
+  padding: 24px 24px 20px;
+  gap: 14px;
+}
+
+.hotkeys-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hotkeys-modal-title-wrap {
+  min-width: 0;
+}
+
+.hotkeys-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.hotkeys-layout-pill {
+  font-size: 0.7rem;
+  padding: 2px 9px;
+}
+
+.modal-icon-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.modal-icon-close:hover {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.hotkeys-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 60vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 2px 0 0;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--border) 95%, var(--muted) 22%) transparent;
+}
+
+.hotkey-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hotkey-group-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 2px;
+}
+
+.hotkey-group-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hotkey-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.hotkey-label {
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.hotkey-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.kbd-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 90%, transparent);
+}
+
+.kbd-plus,
+.kbd-or {
+  font-size: 0.7rem;
+  color: var(--muted);
+  padding: 0 1px;
+}
+
+.hotkeys-modal-note {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 2px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+  line-height: 1.45;
+  opacity: 0.85;
 }
