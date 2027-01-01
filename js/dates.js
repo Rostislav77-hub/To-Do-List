@@ -1,6 +1,7 @@
 // ==========================================
-// МОДУЛЬ СРОКОВ (DateService + DatePickerUI)
-// Работа с YYYY-MM-DD (без сдвигов часовых поясов) и плавающий мини-календарь
+// МОДУЛЬ СРОКОВ И ВРЕМЕНИ (DateService + DatePickerUI — v1.11.0)
+// Работа с YYYY-MM-DD + HH:MM, заголовки дневных секций,
+// плавающий мини-календарь с выбором времени и снятием даты повторным кликом
 // ==========================================
 window.DateService = (() => {
   const MONTHS_SHORT = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
@@ -19,9 +20,26 @@ window.DateService = (() => {
     return n < 10 ? "0" + n : String(n);
   }
 
+  function normalizeTime(value) {
+    if (!value || typeof value !== "string") return null;
+    const m = value.trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    const hh = Number(m[1]);
+    const mm = Number(m[2]);
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+    return `${pad2(hh)}:${pad2(mm)}`;
+  }
+
   function toDateKey(date) {
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) return null;
     return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  }
+
+  function isoToDateKey(iso) {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    return toDateKey(d);
   }
 
   function parseDateKey(key) {
@@ -84,9 +102,59 @@ window.DateService = (() => {
     return `${WEEKDAYS_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
   }
 
-  function isOverdue(key) {
+  // Заголовок вертикальной дневной секции в списке задач
+  function formatDaySectionLabel(key) {
+    const d = parseDateKey(key);
+    if (!d) return { label: "Без даты", sub: "", tone: "default" };
+
+    const t = todayDate();
+    const diffDays = Math.round((d.getTime() - t.getTime()) / 86400000);
+    const shortPart = `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+    const longPart = d.getFullYear() === t.getFullYear()
+      ? `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`
+      : `${d.getDate()} ${MONTHS_GEN[d.getMonth()]} ${d.getFullYear()}`;
+    const dow = WEEKDAYS_SHORT[d.getDay()];
+
+    if (diffDays === 0) {
+      return { label: "Сегодня", sub: `${dow}, ${shortPart}`, tone: "today" };
+    }
+    if (diffDays === -1) {
+      return { label: "Вчера", sub: `${dow}, ${shortPart}`, tone: "yesterday" };
+    }
+    if (diffDays === 1) {
+      return { label: "Завтра", sub: `${dow}, ${shortPart}`, tone: "tomorrow" };
+    }
+    if (diffDays > 1 && diffDays <= 6) {
+      return { label: `${dow}, ${shortPart}`, sub: "", tone: "upcoming" };
+    }
+    return { label: longPart, sub: dow, tone: "default" };
+  }
+
+  function nowTimeStr() {
+    const now = new Date();
+    return `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  }
+
+  function getOverdueMode() {
+    const mode = window.UserPrefs?.get?.("overdueMode");
+    if (mode === "time" || mode === "soft" || mode === "date") return mode;
+    return "soft";
+  }
+
+  function isTimePassedToday(key, dueTime = null) {
+    if (!key || key !== todayKey()) return false;
+    const clean = normalizeTime(dueTime);
+    return Boolean(clean && clean < nowTimeStr());
+  }
+
+  function isOverdue(key, dueTime = null, modeOverride = null) {
     if (!key) return false;
-    return key < todayKey();
+    const tKey = todayKey();
+    if (key < tKey) return true;
+    if (key > tKey) return false;
+    const mode = modeOverride || getOverdueMode();
+    if (mode !== "time") return false;
+    return isTimePassedToday(key, dueTime);
   }
 
   function isToday(key) {
@@ -99,48 +167,73 @@ window.DateService = (() => {
     return key <= todayKey();
   }
 
-  function getDueInfo(key, isDone = false) {
+  function getDueInfo(key, isDone = false, dueTime = null) {
     const d = parseDateKey(key);
+    const cleanTime = normalizeTime(dueTime);
     if (!d) {
-      return { state: "none", label: "", fullLabel: "" };
+      return { state: "none", label: "", dateLabel: "", time: null, fullLabel: "" };
     }
 
     const t = todayDate();
     const diffDays = Math.round((d.getTime() - t.getTime()) / 86400000);
-    const full = formatFullDate(key);
+    const full = cleanTime ? `${formatFullDate(key)} в ${cleanTime}` : formatFullDate(key);
+    const withTime = (base) => (cleanTime ? `${base}, ${cleanTime}` : base);
 
     if (diffDays < 0) {
-      const label = diffDays === -1 ? "Вчера" : formatShortDate(key);
+      const dateLabel = diffDays === -1 ? "Вчера" : formatShortDate(key);
       return {
         state: isDone ? "done" : "overdue",
-        label,
+        dateLabel,
+        time: cleanTime,
+        label: withTime(dateLabel),
         fullLabel: isDone ? `Срок: ${full}` : `Просрочено · ${full}`
       };
     }
 
     if (diffDays === 0) {
+      const dateLabel = "Сегодня";
+      const mode = getOverdueMode();
+      const passed = !isDone && isTimePassedToday(key, cleanTime);
+      let state = "today";
+      let fullLabel = `Сегодня · ${full}`;
+      if (isDone) {
+        state = "done";
+      } else if (passed && mode === "time") {
+        state = "overdue";
+        fullLabel = `Просрочено · ${full}`;
+      } else if (passed && mode === "soft") {
+        state = "due-warn";
+        fullLabel = `Время вышло · ${full}`;
+      }
       return {
-        state: isDone ? "done" : "today",
-        label: "Сегодня",
-        fullLabel: `Сегодня · ${full}`
+        state,
+        dateLabel,
+        time: cleanTime,
+        label: withTime(dateLabel),
+        fullLabel
       };
     }
 
     if (diffDays === 1) {
+      const dateLabel = "Завтра";
       return {
         state: isDone ? "done" : "tomorrow",
-        label: "Завтра",
+        dateLabel,
+        time: cleanTime,
+        label: withTime(dateLabel),
         fullLabel: `Завтра · ${full}`
       };
     }
 
-    const label = diffDays <= 6
+    const dateLabel = diffDays <= 6
       ? `${WEEKDAYS_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`
       : formatShortDate(key);
 
     return {
       state: isDone ? "done" : "upcoming",
-      label,
+      dateLabel,
+      time: cleanTime,
+      label: withTime(dateLabel),
       fullLabel: `Срок: ${full}`
     };
   }
@@ -148,7 +241,9 @@ window.DateService = (() => {
   return {
     MONTHS_NOM,
     WEEKDAYS_CAL,
+    normalizeTime,
     toDateKey,
+    isoToDateKey,
     parseDateKey,
     addDays,
     todayDate,
@@ -159,6 +254,10 @@ window.DateService = (() => {
     weekdayShort,
     formatShortDate,
     formatFullDate,
+    formatDaySectionLabel,
+    nowTimeStr,
+    getOverdueMode,
+    isTimePassedToday,
     isOverdue,
     isToday,
     isDueTodayOrOverdue,
@@ -167,6 +266,8 @@ window.DateService = (() => {
 })();
 
 window.DatePickerUI = (() => {
+  const QUICK_TIMES = ["09:00", "13:00", "18:00", "21:00"];
+
   let ctx = null;
   let state = {
     open: false,
@@ -186,6 +287,9 @@ window.DatePickerUI = (() => {
     els.prevBtn = document.getElementById("date-cal-prev");
     els.nextBtn = document.getElementById("date-cal-next");
     els.grid = document.getElementById("date-cal-grid");
+    els.timeInput = document.getElementById("date-time-input");
+    els.timeClearBtn = document.getElementById("date-time-clear");
+    els.timePresets = document.getElementById("date-time-presets");
     els.clearBtn = document.getElementById("date-popover-clear");
     els.composerDueWrap = document.getElementById("composer-due-wrap");
   }
@@ -201,6 +305,17 @@ window.DatePickerUI = (() => {
     return null;
   }
 
+  function getSelectedTime() {
+    if (state.mode === "composer") {
+      return ctx?.getComposerDueTime?.() || null;
+    }
+    if (state.mode === "todo" && state.todoId) {
+      const todo = ctx?.getTodos().find((t) => t.id === state.todoId);
+      return todo?.due_time || null;
+    }
+    return null;
+  }
+
   function resolveAnchor() {
     if (state.anchorEl && state.anchorEl.isConnected) return state.anchorEl;
     if (state.mode === "composer" && els.composerDueWrap?.isConnected) {
@@ -209,7 +324,7 @@ window.DatePickerUI = (() => {
     }
     if (state.mode === "todo" && state.todoId) {
       const card = document.querySelector(`.todo-item[data-id="${CSS.escape(state.todoId)}"]`);
-      const fallback = card?.querySelector(".todo-due-pill, .due-btn");
+      const fallback = card?.querySelector(".todo-due-pill, .settings-btn");
       if (fallback) {
         state.anchorEl = fallback;
         return fallback;
@@ -226,10 +341,10 @@ window.DatePickerUI = (() => {
     const rect = anchor.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const popW = Math.min(268, vw - 24);
+    const popW = Math.min(282, vw - 24);
     pop.style.width = `${popW}px`;
 
-    const popH = pop.offsetHeight || 340;
+    const popH = pop.offsetHeight || 420;
     const margin = 8;
 
     let left = rect.left;
@@ -242,7 +357,7 @@ window.DatePickerUI = (() => {
     const spaceAbove = rect.top - margin;
     let top;
     if (spaceBelow >= popH || spaceBelow >= spaceAbove) {
-      top = Math.min(rect.bottom + margin, vh - popH - 12);
+      top = Math.min(rect.bottom + margin, Math.max(12, vh - popH - 12));
     } else {
       top = Math.max(12, rect.top - popH - margin);
     }
@@ -292,15 +407,18 @@ window.DatePickerUI = (() => {
       }
     ];
 
-    els.presets.innerHTML = items.map((it) => `
-      <button class="date-preset-btn tone-${it.tone} ${selected === it.key ? "selected" : ""}" data-date-key="${it.key}" type="button">
-        <span class="date-preset-left">
-          <span class="date-preset-icon">${it.icon}</span>
-          <span>${it.label}</span>
-        </span>
-        <span class="date-preset-hint">${it.hint}</span>
-      </button>
-    `).join("");
+    els.presets.innerHTML = items.map((it) => {
+      const isSelected = selected === it.key;
+      return `
+        <button class="date-preset-btn tone-${it.tone} ${isSelected ? "selected" : ""}" data-date-key="${it.key}" type="button" title="${isSelected ? "Нажмите ещё раз, чтобы убрать срок" : ""}">
+          <span class="date-preset-left">
+            <span class="date-preset-icon">${it.icon}</span>
+            <span>${it.label}</span>
+          </span>
+          <span class="date-preset-hint">${isSelected ? "убрать" : it.hint}</span>
+        </button>
+      `;
+    }).join("");
   }
 
   function renderCalendar() {
@@ -332,29 +450,74 @@ window.DatePickerUI = (() => {
         isSelected ? "is-selected" : "",
         isPast ? "is-past" : ""
       ].filter(Boolean).join(" ");
-      html += `<button class="${cls}" data-date-key="${key}" type="button">${day}</button>`;
+      html += `<button class="${cls}" data-date-key="${key}" type="button" title="${isSelected ? "Нажмите ещё раз, чтобы убрать срок" : ""}">${day}</button>`;
     }
 
     els.grid.innerHTML = html;
+  }
+
+  function renderTimeSection() {
+    const selectedTime = getSelectedTime() || "";
+    if (els.timeInput && els.timeInput.value !== selectedTime) {
+      els.timeInput.value = selectedTime;
+    }
+    if (els.timeClearBtn) {
+      els.timeClearBtn.classList.toggle("hidden", !selectedTime);
+    }
+    if (els.timePresets) {
+      els.timePresets.innerHTML = QUICK_TIMES.map((t) => `
+        <button class="date-time-chip ${selectedTime === t ? "active" : ""}" data-time-val="${t}" type="button">${t}</button>
+      `).join("");
+    }
   }
 
   function renderPopover() {
     if (!state.open) return;
     renderPresets();
     renderCalendar();
+    renderTimeSection();
     if (els.clearBtn) {
       els.clearBtn.classList.toggle("hidden", !getSelectedKey());
     }
     positionPopover();
   }
 
-  async function applyDate(dateKey) {
+  async function commitDue(dateKey, dueTime, shouldClose = false) {
+    const cleanDate = dateKey || null;
+    const cleanTime = cleanDate ? window.DateService.normalizeTime(dueTime) : null;
+
     if (state.mode === "composer") {
-      ctx?.setComposerDueDate(dateKey, true);
+      ctx?.setComposerDueDate(cleanDate, true, cleanTime);
     } else if (state.mode === "todo" && state.todoId) {
-      await ctx?.onUpdateTodoDueDate(state.todoId, dateKey);
+      await ctx?.onUpdateTodoDueDate(state.todoId, cleanDate, cleanTime);
     }
-    closePopover();
+
+    if (shouldClose) {
+      closePopover();
+    } else if (state.open) {
+      renderPopover();
+    }
+  }
+
+  // Повторный клик по уже выбранной дате сразу снимает срок (кнопка «Убрать срок» тоже работает)
+  async function applyDate(dateKey, allowToggleOff = true) {
+    const currentKey = getSelectedKey();
+    const currentTime = getSelectedTime();
+    if (allowToggleOff && dateKey && dateKey === currentKey) {
+      await commitDue(null, null, true);
+      return;
+    }
+    await commitDue(dateKey, dateKey ? currentTime : null, true);
+  }
+
+  async function applyTime(timeVal) {
+    const cleanTime = window.DateService.normalizeTime(timeVal);
+    let dateKey = getSelectedKey();
+    // Если время выбрано без даты — автоматически ставим «Сегодня»
+    if (cleanTime && !dateKey) {
+      dateKey = window.DateService.todayKey();
+    }
+    await commitDue(dateKey, cleanTime, false);
   }
 
   function openPopover({ mode, todoId = null, anchorEl }) {
@@ -395,17 +558,18 @@ window.DatePickerUI = (() => {
   function renderComposerDueButton() {
     if (!els.composerDueWrap) return;
     const dueKey = ctx?.getComposerDueDate() || null;
+    const dueTime = ctx?.getComposerDueTime?.() || null;
     const calSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
 
     if (!dueKey) {
       els.composerDueWrap.innerHTML = `
-        <button class="composer-tag-btn composer-due-btn" id="composer-due-btn" title="Указать срок выполнения" type="button">
+        <button class="composer-tag-btn composer-due-btn" id="composer-due-btn" title="Указать срок и время" type="button">
           ${calSvg}
           <span>Срок</span>
         </button>
       `;
     } else {
-      const info = window.DateService.getDueInfo(dueKey, false);
+      const info = window.DateService.getDueInfo(dueKey, false, dueTime);
       els.composerDueWrap.innerHTML = `
         <div class="composer-due-chip state-${info.state}">
           <button class="composer-due-chip-main" id="composer-due-btn" title="${window.TagService.escapeHtml(info.fullLabel)}" type="button">
@@ -429,7 +593,7 @@ window.DatePickerUI = (() => {
     clearChipBtn?.addEventListener("click", (e) => {
       e.stopPropagation();
       closePopover();
-      ctx?.setComposerDueDate(null, true);
+      ctx?.setComposerDueDate(null, true, null);
     });
   }
 
@@ -442,13 +606,29 @@ window.DatePickerUI = (() => {
     els.presets?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-date-key]");
       if (!btn) return;
-      applyDate(btn.dataset.dateKey);
+      applyDate(btn.dataset.dateKey, true);
     });
 
     els.grid?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-date-key]");
       if (!btn) return;
-      applyDate(btn.dataset.dateKey);
+      applyDate(btn.dataset.dateKey, true);
+    });
+
+    els.timeInput?.addEventListener("change", (e) => {
+      applyTime(e.target.value || null);
+    });
+
+    els.timeClearBtn?.addEventListener("click", () => {
+      applyTime(null);
+    });
+
+    els.timePresets?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-time-val]");
+      if (!btn) return;
+      const val = btn.dataset.timeVal;
+      const current = getSelectedTime();
+      applyTime(current === val ? null : val);
     });
 
     els.prevBtn?.addEventListener("click", () => {
@@ -471,7 +651,7 @@ window.DatePickerUI = (() => {
       positionPopover();
     });
 
-    els.clearBtn?.addEventListener("click", () => applyDate(null));
+    els.clearBtn?.addEventListener("click", () => applyDate(null, false));
 
     document.addEventListener("click", (e) => {
       if (!state.open) return;

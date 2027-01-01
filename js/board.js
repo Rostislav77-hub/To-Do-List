@@ -43,6 +43,7 @@ window.BoardUI = (() => {
 
   // Состояние Drag & Drop между колонками (ПК)
   let dragTodoId = null;
+  let lastDragEndAt = 0;
   let dragSourceDate = null;
 
   // DOM-элементы
@@ -716,7 +717,8 @@ window.BoardUI = (() => {
     visibleTodos.forEach((todo) => {
       const due = todo.due_date;
       if (!due) return;
-      if (due < todayKey) {
+      const isOver = window.DateService ? window.DateService.isOverdue(due, todo.due_time) : (due < todayKey);
+      if (isOver) {
         overdueTodos.push(todo);
       } else if (dayMap.has(due)) {
         dayMap.get(due).todos.push(todo);
@@ -1084,7 +1086,7 @@ window.BoardUI = (() => {
 
     footerEl.innerHTML = `
       <form class="board-quick-form" autocomplete="off">
-        <textarea class="board-quick-input" rows="2" maxlength="240" placeholder="Название задачи…" aria-label="Добавить задачу на ${window.TagService.escapeHtml(col.title)}"></textarea>
+        <textarea class="board-quick-input" rows="2" maxlength="600" placeholder="Название задачи…" aria-label="Добавить задачу на ${window.TagService.escapeHtml(col.title)}"></textarea>
         <div class="board-quick-suggest hidden" role="listbox"></div>
         <div class="board-quick-tools"></div>
         <div class="board-quick-actions">
@@ -1324,6 +1326,7 @@ window.BoardUI = (() => {
     });
 
     trackEl.addEventListener("dragend", () => {
+      lastDragEndAt = Date.now();
       dragTodoId = null;
       dragSourceDate = null;
       trackEl.querySelectorAll(".board-col.is-drop-target").forEach((c) => c.classList.remove("is-drop-target"));
@@ -1400,7 +1403,7 @@ window.BoardUI = (() => {
       }
 
       if (listEl) {
-        window.TaskUI.syncList(listEl, col.todos, validIdSet, null);
+        window.TaskUI.syncList(listEl, col.todos, validIdSet, null, { hideDueDate: col.kind !== "overdue" });
         if (col.kind !== "past-day") {
           syncCardDraggable(listEl);
         } else {
@@ -1617,6 +1620,7 @@ window.BoardUI = (() => {
     closeInlineAdd,
     closeJumpPopover,
     openTodayQuickAdd,
+    wasRecentlyDragged: () => Date.now() - lastDragEndAt < 260,
     resetState
   };
 })();

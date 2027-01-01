@@ -3423,6 +3423,20 @@ body:has(.modal-overlay:not(.hidden)) .tasks-scroll-area {
   border-color: rgba(232, 168, 56, 0.35);
 }
 
+.composer-due-chip.state-due-warn,
+.todo-due-pill.state-due-warn {
+  color: var(--accent);
+  background: rgba(232, 168, 56, 0.15);
+  border-color: rgba(232, 168, 56, 0.45);
+}
+
+:root[data-theme="light"] .composer-due-chip.state-due-warn,
+:root[data-theme="light"] .todo-due-pill.state-due-warn {
+  color: #b5740c;
+  background: rgba(207, 138, 23, 0.13);
+  border-color: rgba(207, 138, 23, 0.42);
+}
+
 .composer-due-chip.state-overdue,
 .todo-due-pill.state-overdue {
   color: var(--accent2);
@@ -3976,10 +3990,6 @@ body:has(.modal-overlay:not(.hidden)) .tasks-scroll-area {
 /* =========================================
    КОНТЕКСТНЫЕ КНОПКИ КАРТОЧЕК (СНЯТИЕ СРОКА + ТЕГИ НА ДОСКЕ)
    ========================================= */
-
-.todo-act-btn.tag-act-btn {
-  display: none;
-}
 
 .todo-act-btn.unschedule-btn {
   display: none;
@@ -6310,7 +6320,7 @@ body.device-desktop .upcoming-calendar.is-side-collapsed .cal-desktop-side {
 .sort-popover {
   position: fixed;
   z-index: 268;
-  width: 224px;
+  width: 242px;
   padding: 6px;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--border) 92%, var(--text) 6%);
@@ -6381,6 +6391,69 @@ body.device-desktop .upcoming-calendar.is-side-collapsed .cal-desktop-side {
 
 .sort-option.active .sort-option-check {
   opacity: 1;
+}
+
+.sort-popover-divider {
+  height: 1px;
+  margin: 5px 4px 4px;
+  background: color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.sort-pin-section {
+  padding: 5px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sort-pin-label {
+  font-size: 0.69rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-left: 2px;
+}
+
+.sort-pin-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--border) 86%, transparent);
+}
+
+.sort-pin-opt {
+  height: 27px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.sort-pin-opt:hover {
+  color: var(--text);
+}
+
+.sort-pin-opt.active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="light"] .sort-pin-opt.active {
+  color: #b5740c;
+  box-shadow: 0 1px 4px rgba(15, 14, 23, 0.1);
 }
 
 /* Переключатель положения боковой панели в Настройках */
@@ -6560,4 +6633,1577 @@ body.device-desktop .upcoming-calendar.is-side-collapsed .cal-desktop-side {
   border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
   line-height: 1.45;
   opacity: 0.85;
+}
+
+/* =========================================
+   v1.11.0 — ЛЁГКИЕ КАРТОЧКИ, ДНЕВНЫЕ СЕКЦИИ, ВРЕМЯ И ОКНО «НАСТРОЙКА ЗАДАЧИ»
+   ========================================= */
+
+/* Вариант C — Ветка-таймлайн с точкой дня и сдвигом задач вправо */
+#todo-list.is-timeline-grouped {
+  gap: 36px;
+}
+
+.day-timeline-group {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  --tl-dot: #7c7f9e;
+  --tl-ring: rgba(124, 127, 158, 0.26);
+  --tl-line: rgba(124, 127, 158, 0.32);
+  --tl-title: var(--text);
+}
+
+.day-timeline-group.tone-today {
+  --tl-dot: #4caf82;
+  --tl-ring: rgba(76, 175, 130, 0.32);
+  --tl-line: rgba(76, 175, 130, 0.44);
+  --tl-title: #4caf82;
+}
+
+.day-timeline-group.tone-pinned {
+  --tl-dot: #e8a838;
+  --tl-ring: rgba(232, 168, 56, 0.32);
+  --tl-line: rgba(232, 168, 56, 0.42);
+  --tl-title: #e8a838;
+}
+
+.day-timeline-group.tone-yesterday {
+  --tl-dot: #9b87f5;
+  --tl-ring: rgba(155, 135, 245, 0.3);
+  --tl-line: rgba(155, 135, 245, 0.38);
+  --tl-title: #b6a6ff;
+}
+
+.day-timeline-group.tone-tomorrow,
+.day-timeline-group.tone-upcoming {
+  --tl-dot: #4ea8de;
+  --tl-ring: rgba(78, 168, 222, 0.3);
+  --tl-line: rgba(78, 168, 222, 0.4);
+  --tl-title: #69b8e8;
+}
+
+.day-timeline-group.tone-overdue {
+  --tl-dot: #f25f4c;
+  --tl-ring: rgba(242, 95, 76, 0.34);
+  --tl-line: rgba(242, 95, 76, 0.46);
+  --tl-title: #f25f4c;
+}
+
+.day-timeline-group.tone-done,
+.day-timeline-group.tone-muted {
+  --tl-dot: color-mix(in srgb, var(--muted) 70%, transparent);
+  --tl-ring: color-mix(in srgb, var(--muted) 18%, transparent);
+  --tl-line: color-mix(in srgb, var(--border) 82%, transparent);
+  --tl-title: var(--muted);
+}
+
+/* Явная контрастная палитра веток для светлой темы */
+:root[data-theme="light"] .day-timeline-group {
+  --tl-dot: #7c7a94;
+  --tl-ring: rgba(124, 122, 148, 0.24);
+  --tl-line: rgba(124, 122, 148, 0.38);
+}
+
+:root[data-theme="light"] .day-timeline-group.tone-today {
+  --tl-dot: #2e9a67;
+  --tl-ring: rgba(46, 154, 103, 0.26);
+  --tl-line: rgba(46, 154, 103, 0.48);
+  --tl-title: #228255;
+}
+
+:root[data-theme="light"] .day-timeline-group.tone-pinned {
+  --tl-dot: #cf8a17;
+  --tl-ring: rgba(207, 138, 23, 0.26);
+  --tl-line: rgba(207, 138, 23, 0.48);
+  --tl-title: #b5740c;
+}
+
+:root[data-theme="light"] .day-timeline-group.tone-yesterday {
+  --tl-dot: #6f59d9;
+  --tl-ring: rgba(111, 89, 217, 0.24);
+  --tl-line: rgba(111, 89, 217, 0.42);
+  --tl-title: #5d47c4;
+}
+
+:root[data-theme="light"] .day-timeline-group.tone-tomorrow,
+:root[data-theme="light"] .day-timeline-group.tone-upcoming {
+  --tl-dot: #2580b8;
+  --tl-ring: rgba(37, 128, 184, 0.24);
+  --tl-line: rgba(37, 128, 184, 0.44);
+  --tl-title: #1e6fa3;
+}
+
+:root[data-theme="light"] .day-timeline-group.tone-overdue {
+  --tl-dot: #dc4836;
+  --tl-ring: rgba(220, 72, 54, 0.26);
+  --tl-line: rgba(220, 72, 54, 0.48);
+  --tl-title: #c93b2a;
+}
+
+:root[data-theme="light"] .day-timeline-group.tone-done,
+:root[data-theme="light"] .day-timeline-group.tone-muted {
+  --tl-dot: #9b99ad;
+  --tl-ring: rgba(155, 153, 173, 0.2);
+  --tl-line: rgba(155, 153, 173, 0.34);
+  --tl-title: var(--muted);
+}
+
+.day-timeline-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  user-select: none;
+}
+
+.day-timeline-dot-col {
+  width: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.day-timeline-node {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tl-dot);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 2.5px var(--tl-ring);
+}
+
+.day-timeline-node.is-pin {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: rgba(232, 168, 56, 0.15);
+  color: var(--accent);
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.day-timeline-node.is-pin svg {
+  width: 12px;
+  height: 12px;
+}
+
+:root[data-theme="light"] .day-timeline-node.is-pin {
+  background: rgba(207, 138, 23, 0.14);
+  color: #b5740c;
+}
+
+.day-timeline-title {
+  font-size: 0.89rem;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  color: var(--tl-title);
+  white-space: nowrap;
+}
+
+.day-timeline-sub {
+  font-size: 0.77rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.day-timeline-count {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 75%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+}
+
+.day-timeline-group.tone-overdue .day-timeline-count {
+  color: var(--accent2);
+  border-color: rgba(242, 95, 76, 0.35);
+  background: rgba(242, 95, 76, 0.1);
+}
+
+.day-timeline-group.tone-today .day-timeline-count {
+  color: var(--green);
+  border-color: rgba(76, 175, 130, 0.34);
+  background: rgba(76, 175, 130, 0.1);
+}
+
+.day-timeline-branch {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-left: 8px;
+  padding: 4px 0 6px 20px;
+  border-left: 2px solid var(--tl-line);
+}
+
+/* Новая лёгкая структура карточки задачи с запасом воздуха */
+.todo-item {
+  cursor: pointer;
+  padding: 13px 17px;
+  gap: 13px;
+}
+
+.todo-body {
+  gap: 7px;
+}
+
+.todo-head-row {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  width: 100%;
+}
+
+.todo-head-row .todo-title-row {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Спокойное приглушённое превью заметки прямо под названием (по ширине текста, как и название) */
+.todo-note-preview {
+  width: fit-content;
+  max-width: 100%;
+  font-size: 0.815rem;
+  line-height: 1.52;
+  color: color-mix(in srgb, var(--muted) 88%, transparent);
+  margin: 6px 0 8px;
+  padding: 4px 10px 4px 11px;
+  border-radius: 0 8px 8px 0;
+  border-left: 2px solid color-mix(in srgb, var(--border) 95%, transparent);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+  cursor: text;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.todo-item:hover .todo-note-preview {
+  color: var(--muted);
+  border-left-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+}
+
+.todo-note-preview:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+}
+
+/* Нижняя строка карточки: теги/срок слева + панель действий в правом нижнем углу (без вытеснения друг друга) */
+.todo-footer-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  min-height: 26px;
+  width: 100%;
+}
+
+.todo-chips-row {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 0;
+}
+
+.todo-footer-row .todo-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 2px;
+  flex: 0 0 auto;
+  align-self: flex-end;
+  margin-left: auto;
+  min-height: 26px;
+}
+
+/* Выровненная и живая кнопка «+ тег» снизу карточки без тегов */
+.todo-chips-row .add-tag-to-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 23px;
+  padding: 0 9px;
+  font-size: 0.715rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: color-mix(in srgb, var(--muted) 92%, var(--text) 8%);
+  background: color-mix(in srgb, var(--bg) 52%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--border) 100%, var(--muted) 22%);
+  border-radius: 999px;
+  opacity: 0.9;
+  transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.todo-item:hover .todo-chips-row .add-tag-to-item {
+  opacity: 1;
+  color: color-mix(in srgb, var(--text) 86%, var(--muted));
+  border-color: color-mix(in srgb, var(--border) 100%, var(--muted) 34%);
+  background: color-mix(in srgb, var(--bg) 74%, transparent);
+}
+
+.todo-item:hover .todo-chips-row .add-tag-to-item:hover,
+.todo-chips-row .add-tag-to-item:hover,
+.todo-chips-row .add-tag-to-item:focus-visible {
+  opacity: 1;
+  color: var(--accent);
+  border-style: solid;
+  border-color: rgba(232, 168, 56, 0.72);
+  background: rgba(232, 168, 56, 0.15);
+  box-shadow: 0 0 0 2px rgba(232, 168, 56, 0.12);
+  transform: translateY(-0.5px);
+}
+
+.todo-chips-row .add-tag-to-item:active {
+  transform: scale(0.95);
+}
+
+/* Живой отклик на пилюли тегов */
+.todo-chips-row .item-tag-pill {
+  transition: filter 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.todo-chips-row .item-tag-pill:hover {
+  filter: brightness(1.12);
+  transform: translateY(-0.5px);
+}
+
+.todo-chips-row .item-tag-pill:active {
+  transform: scale(0.96);
+}
+
+/* Аккуратное сворачивание очень длинных названий задач (свыше 3 строк) */
+.todo-title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.todo-title-wrap .todo-title-row {
+  width: 100%;
+}
+
+.todo-title-wrap:not(.is-expanded) .todo-text-inner {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.todo-title-wrap.is-expanded .todo-text-inner {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.todo-expand-btn {
+  border: none;
+  background: none;
+  padding: 1px 0;
+  color: color-mix(in srgb, var(--accent) 82%, var(--muted));
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.14s ease, opacity 0.14s ease;
+}
+
+.todo-expand-btn:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.overdue-mode-segmented,
+.pin-placement-segmented {
+  flex-shrink: 0;
+}
+
+/* Аккуратный кружочек с плюсиком рядом с существующими тегами */
+.card-tag-plus {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--border) 88%, transparent);
+  background: transparent;
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.todo-item:hover .card-tag-plus {
+  opacity: 0.95;
+  color: var(--muted);
+}
+
+.todo-item:hover .card-tag-plus:hover,
+.card-tag-plus:hover,
+.card-tag-plus:focus-visible {
+  opacity: 1;
+  color: var(--accent);
+  border-style: solid;
+  background: rgba(232, 168, 56, 0.16);
+  border-color: rgba(232, 168, 56, 0.72);
+  box-shadow: 0 0 0 2px rgba(232, 168, 56, 0.12);
+  transform: scale(1.08);
+}
+
+.todo-item:hover .card-tag-plus:active,
+.card-tag-plus:active {
+  transform: scale(0.92);
+}
+
+/* На компактной Доске и в боковой панели Месяца: пустая нижняя строка проявляется при наведении, чтобы не раздувать мини-карточки */
+.board-col .todo-footer-row,
+.cal-side-card .todo-footer-row {
+  margin-top: 4px;
+  gap: 5px 8px;
+  min-height: 24px;
+}
+
+.board-col .todo-chips-row,
+.cal-side-card .todo-chips-row {
+  flex: 1 1 110px;
+  min-height: 24px;
+}
+
+.board-col .todo-footer-row.is-empty-tags,
+.cal-side-card .todo-footer-row.is-empty-tags {
+  display: none;
+}
+
+.board-col .todo-item:hover .todo-footer-row.is-empty-tags,
+.board-col .todo-item:focus-within .todo-footer-row.is-empty-tags,
+.cal-side-card .todo-item:hover .todo-footer-row.is-empty-tags,
+.cal-side-card .todo-item:focus-within .todo-footer-row.is-empty-tags {
+  display: flex;
+}
+
+.board-col .todo-chips-row .add-tag-to-item,
+.cal-side-card .todo-chips-row .add-tag-to-item {
+  display: inline-flex;
+}
+
+.todo-act-btn.tag-act-btn.has-tags {
+  color: color-mix(in srgb, var(--muted) 92%, var(--text) 8%);
+}
+
+.todo-due-pill.is-time-only {
+  padding: 2px 7px;
+  font-size: 0.71rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Компактное отображение времени на пилюлях сетки «Месяц» */
+.cal-pill-time {
+  font-size: 0.66rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  flex-shrink: 0;
+  opacity: 0.88;
+}
+
+/* Переопределение устаревших тяжёлых панелей действий на Доске и в Календаре */
+.upcoming-board .board-col .todo-item,
+.cal-side-card .todo-item {
+  padding: 9px 11px;
+  gap: 9px;
+}
+
+.upcoming-board .board-col .todo-actions,
+.cal-side-card .todo-actions {
+  width: auto !important;
+  margin: 0 0 0 auto !important;
+  padding: 0 !important;
+  border-top: none !important;
+  gap: 1px !important;
+}
+
+.upcoming-board .board-col .todo-item .todo-actions .del-btn,
+body.device-desktop .upcoming-board .board-col .todo-item .todo-actions .del-btn,
+.cal-side-card .todo-actions .del-btn {
+  margin-left: 0 !important;
+}
+
+.upcoming-board .board-col .todo-due-pill.is-time-only,
+.cal-side-card .todo-due-pill.is-time-only {
+  display: inline-flex !important;
+}
+
+.cal-side-card .todo-note-preview,
+.upcoming-board .board-col .todo-note-preview {
+  -webkit-line-clamp: 1;
+  font-size: 0.75rem;
+  margin: 2px 0 3px;
+  padding: 1px 0 1px 8px;
+}
+
+/* =========================================
+   ВЫБОР ВРЕМЕНИ В ПОПОВЕРЕ СРОКА (#date-popover)
+   ========================================= */
+
+.date-time-section {
+  padding: 8px 10px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.date-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.date-time-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.date-time-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.date-time-input {
+  height: 29px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  color-scheme: dark;
+  transition: border-color 0.15s ease;
+}
+
+:root[data-theme="light"] .date-time-input {
+  color-scheme: light;
+}
+
+.date-time-input:focus {
+  border-color: var(--accent);
+}
+
+.date-time-clear {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.date-time-clear:hover {
+  background: var(--bg);
+  color: var(--accent2);
+}
+
+.date-time-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.date-time-chip {
+  height: 25px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.date-time-chip:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.date-time-chip.active {
+  color: var(--accent);
+  border-color: rgba(232, 168, 56, 0.45);
+  background: rgba(232, 168, 56, 0.12);
+}
+
+/* =========================================
+   ОКНО «НАСТРОЙКА ЗАДАЧИ» (#task-settings-modal)
+   ========================================= */
+
+.task-modal-card {
+  max-width: 540px;
+  width: 100%;
+  padding: 20px 22px 16px;
+  gap: 14px;
+  text-align: left;
+  max-height: min(86vh, 720px);
+}
+
+.tm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tm-done-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.tm-done-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.8px solid var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.tm-done-check svg {
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.tm-done-toggle.is-done {
+  border-color: rgba(78, 205, 164, 0.42);
+  background: rgba(78, 205, 164, 0.12);
+  color: var(--green);
+}
+
+.tm-done-toggle.is-done .tm-done-check {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.tm-done-toggle.is-done .tm-done-check svg {
+  opacity: 1;
+}
+
+.tm-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tm-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.tm-icon-btn:hover {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.tm-icon-btn.active {
+  color: var(--accent);
+  background: rgba(232, 168, 56, 0.14);
+  border-color: rgba(232, 168, 56, 0.35);
+}
+
+.tm-icon-btn.danger:hover {
+  color: var(--accent2);
+  border-color: rgba(242, 95, 76, 0.38);
+  background: rgba(242, 95, 76, 0.1);
+}
+
+#tag-modal {
+  z-index: 240;
+}
+
+.tm-scroll-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 6px 2px 2px;
+  margin-right: -4px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--border) 95%, var(--muted) 22%) transparent;
+}
+
+.tm-scroll-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.tm-scroll-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tm-scroll-body::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--border) 90%, var(--muted) 24%);
+  border-radius: 999px;
+}
+
+.tm-title-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  overflow-y: hidden;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  padding: 7px 9px;
+  margin: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  outline: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.tm-title-input:hover {
+  background: color-mix(in srgb, var(--bg) 50%, transparent);
+}
+
+.tm-title-input:focus {
+  background: var(--bg);
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+}
+
+.task-modal-card.is-done .tm-title-input {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.tm-note-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tm-section-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tm-note-input {
+  width: 100%;
+  resize: none;
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.tm-note-input::placeholder {
+  color: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+
+.tm-note-input:focus {
+  background: var(--bg);
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
+}
+
+.tm-note-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tm-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  font-size: 0.74rem;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.tm-link-chip:hover {
+  border-color: var(--accent);
+  background: rgba(232, 168, 56, 0.1);
+}
+
+.tm-props-card {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.tm-prop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+}
+
+.tm-prop-row-tags {
+  align-items: flex-start;
+}
+
+.tm-prop-label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+  min-width: 82px;
+  flex-shrink: 0;
+}
+
+.tm-prop-row-tags .tm-prop-label {
+  padding-top: 5px;
+}
+
+.tm-prop-control {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tm-prop-divider {
+  height: 1px;
+  background: color-mix(in srgb, var(--border) 62%, transparent);
+}
+
+.tm-due-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.tm-due-trigger:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.tm-due-trigger.state-today {
+  color: var(--green);
+  border-color: rgba(78, 205, 164, 0.42);
+  background: rgba(78, 205, 164, 0.1);
+}
+
+.tm-due-trigger.state-due-warn {
+  color: var(--accent);
+  border-color: rgba(232, 168, 56, 0.48);
+  background: rgba(232, 168, 56, 0.13);
+}
+
+:root[data-theme="light"] .tm-due-trigger.state-due-warn {
+  color: #b5740c;
+}
+
+.tm-due-trigger.state-overdue {
+  color: var(--accent2);
+  border-color: rgba(242, 95, 76, 0.45);
+  background: rgba(242, 95, 76, 0.1);
+}
+
+.tm-due-trigger.state-tomorrow,
+.tm-due-trigger.state-upcoming {
+  color: var(--accent);
+  border-color: rgba(232, 168, 56, 0.4);
+  background: rgba(232, 168, 56, 0.1);
+}
+
+.tm-quick-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tm-quick-chip {
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.tm-quick-chip:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.tm-quick-chip.active {
+  color: var(--accent);
+  border-color: rgba(232, 168, 56, 0.45);
+  background: rgba(232, 168, 56, 0.12);
+}
+
+.tm-quick-chip.is-clear:hover {
+  color: var(--accent2);
+  border-color: rgba(242, 95, 76, 0.42);
+}
+
+.tm-priority-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.tm-prio-btn {
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.tm-prio-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tm-prio-btn.tone-p1 { color: #f25f4c; }
+.tm-prio-btn.tone-p2 { color: #e8a838; }
+.tm-prio-btn.tone-p3 { color: #4ea8de; }
+
+.tm-prio-btn.active {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 14%, var(--surface));
+}
+
+.tm-prio-btn.tone-none.active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--text) 35%, var(--border));
+  background: color-mix(in srgb, var(--text) 8%, var(--surface));
+}
+
+.tm-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tm-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.tm-tag-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tag-c, var(--accent));
+}
+
+.tm-tag-chip:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--tag-c, var(--accent)) 55%, var(--border));
+}
+
+.tm-tag-chip.active {
+  color: var(--tag-c, var(--accent));
+  border-color: color-mix(in srgb, var(--tag-c, var(--accent)) 58%, transparent);
+  background: color-mix(in srgb, var(--tag-c, var(--accent)) 14%, var(--surface));
+}
+
+.tm-tag-chip.is-maxed {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.tm-tag-create-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.tm-tag-create-btn:hover {
+  color: var(--accent);
+  border-color: rgba(232, 168, 56, 0.5);
+}
+
+.tm-meta-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+  font-size: 0.72rem;
+  color: var(--muted);
+  opacity: 0.84;
+}
+
+.tm-meta-footer .is-done {
+  color: var(--green);
+}
+
+.tm-meta-dot {
+  opacity: 0.5;
+}
+
+/* =========================================
+   v1.11.0 PC POLISH — ЖИВЫЕ КНОПКИ МОДАЛКИ, ИНЛАЙН-ЗАМЕТКА, РАЗДЕЛИТЕЛЬ И НАСТРОЙКИ КАРТОЧКИ
+   ========================================= */
+
+.tm-done-toggle:hover {
+  border-color: color-mix(in srgb, var(--green) 50%, var(--border));
+  background: color-mix(in srgb, var(--green) 8%, var(--bg));
+}
+
+.tm-done-toggle:active,
+.tm-icon-btn:active,
+.tm-due-trigger:active,
+.tm-quick-chip:active,
+.tm-prio-btn:active,
+.tm-tag-chip:active,
+.tm-tag-create-btn:active,
+.card-act-toggle:active {
+  transform: scale(0.96);
+}
+
+.tm-prio-btn:hover {
+  border-color: color-mix(in srgb, currentColor 55%, var(--border));
+  background: color-mix(in srgb, currentColor 10%, var(--surface));
+}
+
+.tm-prio-btn.tone-none:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--text) 30%, var(--border));
+  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+}
+
+.tm-due-trigger:hover {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.tm-quick-chip:hover {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.tm-tag-create-btn:hover {
+  background: rgba(232, 168, 56, 0.08);
+}
+
+/* Спокойный инлайн-редактор заметки прямо внутри карточки */
+.todo-note-editor-calm {
+  margin: 4px 0;
+  padding: 8px 10px;
+  gap: 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, var(--border));
+}
+
+.todo-note-editor-calm .todo-note-textarea {
+  min-height: 54px;
+  max-height: 200px;
+  font-size: 0.82rem;
+  line-height: 1.46;
+}
+
+.todo-note-editor-calm .todo-note-editor-bar {
+  padding-top: 6px;
+}
+
+/* Переключатели быстрых кнопок карточки в Общих настройках */
+.settings-row-card-actions {
+  align-items: flex-start;
+}
+
+.card-actions-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 340px;
+}
+
+.card-act-toggle {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.card-act-toggle:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.card-act-toggle.active {
+  color: var(--accent);
+  border-color: rgba(232, 168, 56, 0.48);
+  background: rgba(232, 168, 56, 0.12);
+}
+
+/* Компактный разделитель перед кнопкой удаления на карточке */
+.todo-footer-row .todo-actions-sep {
+  width: 1px;
+  height: 13px;
+  margin: 0 4px;
+  background: var(--border);
+  opacity: 0.72;
+}
+
+/* Мягкий инфо-тост для Ctrl+Z */
+.undo-toast.is-info-only {
+  gap: 10px;
+}
+
+/* =========================================
+   ПОЛКА ЗАКРЕПЛЁННЫХ ЗАДАЧ (v1.11.0)
+   В едином стиле веток таймлайна: группировка по дням, воздух и быстрый переход
+   ========================================= */
+
+.pinned-shelf-head-row {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pinned-head-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 2px 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font-family: "DM Sans", sans-serif;
+  cursor: pointer;
+  min-width: 0;
+  transition: opacity 0.14s ease;
+}
+
+.pinned-head-trigger:hover {
+  opacity: 0.88;
+}
+
+.pinned-shelf-count {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(232, 168, 56, 0.13);
+  border: 1px solid rgba(232, 168, 56, 0.3);
+  line-height: 1.4;
+}
+
+:root[data-theme="light"] .pinned-shelf-count {
+  color: #a86b08;
+  background: rgba(207, 138, 23, 0.12);
+  border-color: rgba(207, 138, 23, 0.3);
+}
+
+.pinned-head-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pinned-mode-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  background: color-mix(in srgb, var(--surface) 82%, var(--bg));
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.73rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.pinned-mode-switch-btn:hover {
+  color: var(--text);
+  border-color: rgba(232, 168, 56, 0.45);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.pinned-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.pinned-collapse-btn:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+}
+
+.pinned-shelf-chev {
+  display: inline-flex;
+  align-items: center;
+  transition: transform 0.18s ease;
+}
+
+.day-timeline-group.is-collapsed .pinned-shelf-chev {
+  transform: rotate(-90deg);
+}
+
+.pinned-shelf-branch {
+  gap: 16px;
+}
+
+.pinned-day-cluster {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pinned-day-subhead-item {
+  list-style: none;
+  margin-bottom: -4px;
+}
+
+.pinned-day-subhead-item.has-top-gap {
+  margin-top: 8px;
+}
+
+.pinned-day-subhead {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  padding-left: 2px;
+  user-select: none;
+}
+
+.pinned-day-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #7c7f9e;
+}
+
+.pinned-day-subhead.tone-today { color: var(--green); }
+.pinned-day-subhead.tone-today .pinned-day-dot { background: var(--green); }
+
+.pinned-day-subhead.tone-overdue { color: var(--accent2); }
+.pinned-day-subhead.tone-overdue .pinned-day-dot { background: var(--accent2); }
+
+.pinned-day-subhead.tone-yesterday { color: #b6a6ff; }
+.pinned-day-subhead.tone-yesterday .pinned-day-dot { background: #9b87f5; }
+
+.pinned-day-subhead.tone-tomorrow,
+.pinned-day-subhead.tone-upcoming { color: #69b8e8; }
+.pinned-day-subhead.tone-tomorrow .pinned-day-dot,
+.pinned-day-subhead.tone-upcoming .pinned-day-dot { background: #4ea8de; }
+
+:root[data-theme="light"] .pinned-day-subhead.tone-today { color: #228255; }
+:root[data-theme="light"] .pinned-day-subhead.tone-overdue { color: #c93b2a; }
+:root[data-theme="light"] .pinned-day-subhead.tone-yesterday { color: #5d47c4; }
+:root[data-theme="light"] .pinned-day-subhead.tone-tomorrow,
+:root[data-theme="light"] .pinned-day-subhead.tone-upcoming { color: #1e6fa3; }
+
+.pinned-day-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pinned-mini-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--border) 58%, transparent);
+  cursor: pointer;
+  outline: none;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.pinned-mini-card:hover,
+.pinned-mini-card:focus-visible {
+  background: var(--surface-hover);
+  border-color: rgba(232, 168, 56, 0.44);
+}
+
+:root[data-theme="light"] .pinned-mini-card {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--border) 88%, transparent);
+}
+
+:root[data-theme="light"] .pinned-mini-card:hover,
+:root[data-theme="light"] .pinned-mini-card:focus-visible {
+  border-color: rgba(207, 138, 23, 0.52);
+}
+
+.pinned-mini-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--accent);
+}
+
+.pinned-mini-dot.tone-p1 { background: #f25f4c; }
+.pinned-mini-dot.tone-p2 { background: #e8a838; }
+.pinned-mini-dot.tone-p3 { background: #4ea8de; }
+.pinned-mini-dot.tone-done { background: var(--green); }
+
+.pinned-mini-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.87rem;
+  font-weight: 450;
+  line-height: 1.44;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.pinned-mini-card.is-done .pinned-mini-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.pinned-mini-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pinned-jump-hint {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--accent);
+  opacity: 0;
+  transform: translateX(4px);
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+:root[data-theme="light"] .pinned-jump-hint {
+  color: #b5740c;
+}
+
+.pinned-mini-card:hover .pinned-jump-hint,
+.pinned-mini-card:focus-visible .pinned-jump-hint {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.pinned-shelf-unpin {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.pinned-mini-card:hover .pinned-shelf-unpin,
+.pinned-mini-card:focus-within .pinned-shelf-unpin {
+  opacity: 0.78;
+  pointer-events: auto;
+}
+
+.pinned-shelf-unpin:hover {
+  opacity: 1 !important;
+  color: var(--accent2);
+  background: rgba(242, 95, 76, 0.12);
+}
+
+.pinned-shelf-arrow {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  opacity: 0.48;
+  transition: opacity 0.14s ease, transform 0.14s ease, color 0.14s ease;
+}
+
+.pinned-mini-card:hover .pinned-shelf-arrow,
+.pinned-mini-card:focus-visible .pinned-shelf-arrow {
+  opacity: 1;
+  color: var(--accent);
+  transform: translateX(2px);
+}
+
+/* Мягкая подсветка карточки после прыжка из полки закреплённых */
+.todo-item.is-jump-highlight {
+  animation: cardJumpPulse 1.5s ease-out;
+}
+
+@keyframes cardJumpPulse {
+  0% {
+    border-color: rgba(232, 168, 56, 0.9);
+    box-shadow: 0 0 0 3px rgba(232, 168, 56, 0.28);
+  }
+  55% {
+    border-color: rgba(232, 168, 56, 0.65);
+    box-shadow: 0 0 0 2px rgba(232, 168, 56, 0.16);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(232, 168, 56, 0);
+  }
 }

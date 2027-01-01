@@ -10,8 +10,13 @@ window.UserPrefs = (() => {
     sidebarWidth: 268,
     sidebarSide: "left", // "left" | "right"
     sortBy: "default",   // "default" | "priority" | "due" | "newest" | "oldest" | "alpha"
-    homeTab: "active",   // "active" | "today"
-    hotkeys: {}          // переопределения горячих клавиш под будущий редактор
+    homeTab: "active",       // "active" | "today"
+    overdueMode: "soft",     // "time" (сразу красная) | "soft" (жёлтая до полуночи) | "date" (только по суткам)
+    pinPlacement: "shelf",   // "shelf" (полка + в дне) | "top" (общий блок сверху) | "per-day" (только в дне)
+    pinnedShelfCollapsed: false,
+    cardActions: { tag: false, note: true, due: false, priority: false },
+    cardActionsCustomized: false,
+    hotkeys: {}              // переопределения горячих клавиш под будущий редактор
   };
 
   let cache = load();
@@ -33,9 +38,16 @@ window.UserPrefs = (() => {
       } catch {}
     }
 
+    const hasCustomCardActions = parsed.cardActionsCustomized === true &&
+      parsed.cardActions && typeof parsed.cardActions === "object";
+
     return {
       ...DEFAULTS,
       ...parsed,
+      cardActionsCustomized: hasCustomCardActions,
+      cardActions: hasCustomCardActions
+        ? { ...DEFAULTS.cardActions, ...parsed.cardActions }
+        : { ...DEFAULTS.cardActions },
       hotkeys: parsed.hotkeys && typeof parsed.hotkeys === "object" ? { ...parsed.hotkeys } : {}
     };
   }
@@ -82,6 +94,12 @@ window.HotkeyManager = (() => {
       group: "Поиск и задачи",
       label: "Новая задача",
       defaultCombo: { code: "KeyN", ctrl: false, alt: false, shift: false }
+    },
+    {
+      id: "undo",
+      group: "Поиск и задачи",
+      label: "Отменить последнее действие",
+      defaultCombo: { code: "KeyZ", ctrl: true, alt: false, shift: false }
     },
     {
       id: "goToday",

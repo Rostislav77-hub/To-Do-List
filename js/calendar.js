@@ -276,7 +276,8 @@ window.CalendarUI = (() => {
     visibleTodos.forEach((todo) => {
       const due = todo.due_date;
       if (!due) return;
-      if (due < todayKey) {
+      const isOver = window.DateService ? window.DateService.isOverdue(due, todo.due_time) : (due < todayKey);
+      if (isOver) {
         overdue.push(todo);
       }
       if (!activeByDate.has(due)) activeByDate.set(due, []);
@@ -699,7 +700,7 @@ window.CalendarUI = (() => {
     footerEl.dataset.dateKey = dateKey;
     footerEl.innerHTML = `
       <form class="board-quick-form" autocomplete="off">
-        <textarea class="board-quick-input" rows="2" maxlength="240" placeholder="Название задачи…" aria-label="Добавить задачу на ${window.TagService.escapeHtml(formatDayHeading(dateKey))}"></textarea>
+        <textarea class="board-quick-input" rows="2" maxlength="600" placeholder="Название задачи…" aria-label="Добавить задачу на ${window.TagService.escapeHtml(formatDayHeading(dateKey))}"></textarea>
         <div class="board-quick-suggest hidden" role="listbox"></div>
         <div class="board-quick-tools"></div>
         <div class="board-quick-actions">
@@ -866,7 +867,7 @@ window.CalendarUI = (() => {
 
       overdueEl.querySelector(".cal-overdue-toggle")?.addEventListener("click", () => {
         overdueOpen = !overdueOpen;
-        renderOverdueStrip(lastVisibleTodos.filter((t) => t.due_date && t.due_date < getTodayKey()), lastValidIdSet);
+        renderOverdueStrip(lastVisibleTodos.filter((t) => t.due_date && (window.DateService ? window.DateService.isOverdue(t.due_date, t.due_time) : t.due_date < getTodayKey())), lastValidIdSet);
       });
     }
 
@@ -897,7 +898,7 @@ window.CalendarUI = (() => {
     } else {
       listEl = overdueEl.querySelector(".cal-overdue-list");
       if (listEl) {
-        window.TaskUI.syncList(listEl, overdueTodos, validIdSet, null);
+        window.TaskUI.syncList(listEl, overdueTodos, validIdSet, null, { hideDueDate: false });
       }
     }
   }
@@ -908,7 +909,7 @@ window.CalendarUI = (() => {
   function createDesktopTaskPill(todo, showDueLabel = false) {
     const tone = getPriorityTone(todo);
     const isDone = Boolean(todo.done);
-    const isOverdue = !isDone && Boolean(todo.due_date && todo.due_date < getTodayKey());
+    const isOverdue = !isDone && Boolean(todo.due_date && (window.DateService ? window.DateService.isOverdue(todo.due_date, todo.due_time) : todo.due_date < getTodayKey()));
     const pill = document.createElement("div");
     pill.className = `cal-task-pill tone-${tone} ${isDone ? "is-done" : ""} ${isOverdue ? "is-overdue" : ""}`;
     pill.dataset.todoId = todo.id;
@@ -918,7 +919,7 @@ window.CalendarUI = (() => {
 
     const dueTag = showDueLabel && todo.due_date
       ? `<span class="cal-pill-due">${parseDateKey(todo.due_date).getDate()} ${MONTHS_GEN[parseDateKey(todo.due_date).getMonth()]}</span>`
-      : "";
+      : (todo.due_time ? `<span class="cal-pill-time">${window.TagService.escapeHtml(todo.due_time)}</span>` : "");
 
     pill.innerHTML = `
       <button class="cal-pill-check tone-${tone} ${isDone ? "is-checked" : ""}" type="button" title="${isDone ? "Вернуть в активные" : "Отметить выполненным"}" aria-label="${isDone ? "Вернуть в активные" : "Отметить выполненным"}">${CHECK_SVG}</button>
@@ -936,6 +937,11 @@ window.CalendarUI = (() => {
       const targetDate = todo.due_date || getTodayKey();
       if (sideCollapsed) setSideCollapsed(false, false);
       selectDayOnDesktop(targetDate);
+    });
+
+    pill.addEventListener("dblclick", (e) => {
+      e.stopPropagation();
+      window.TaskModalUI?.open?.(todo.id, { focusNote: false });
     });
 
     return pill;
@@ -1193,13 +1199,13 @@ window.CalendarUI = (() => {
     }
 
     if (listEl) {
-      window.TaskUI.syncList(listEl, dayActive, validIdSet, null);
+      window.TaskUI.syncList(listEl, dayActive, validIdSet, null, { hideDueDate: true });
     }
 
     if (doneWrap && doneListEl) {
       doneWrap.classList.toggle("hidden", dayDone.length === 0);
       if (doneCountEl) doneCountEl.textContent = String(dayDone.length);
-      window.TaskUI.syncList(doneListEl, dayDone, validIdSet, null);
+      window.TaskUI.syncList(doneListEl, dayDone, validIdSet, null, { hideDueDate: true });
     }
 
     if (emptyEl) {
@@ -1400,13 +1406,13 @@ window.CalendarUI = (() => {
     }
 
     if (listEl) {
-      window.TaskUI.syncList(listEl, dayActive, validIdSet, null);
+      window.TaskUI.syncList(listEl, dayActive, validIdSet, null, { hideDueDate: true });
     }
 
     if (doneWrap && doneListEl) {
       doneWrap.classList.toggle("hidden", dayDone.length === 0);
       if (doneCountEl) doneCountEl.textContent = String(dayDone.length);
-      window.TaskUI.syncList(doneListEl, dayDone, validIdSet, null);
+      window.TaskUI.syncList(doneListEl, dayDone, validIdSet, null, { hideDueDate: true });
     }
 
     if (emptyEl) {

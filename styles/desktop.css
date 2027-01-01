@@ -995,16 +995,6 @@ body.device-desktop .undo-toast {
   max-width: calc(100vw - 48px);
 }
 
-/* На карточке задачи кнопка «+ тег» мягко появляется при наведении на ПК */
-body.device-desktop .add-tag-to-item {
-  opacity: 0.45;
-}
-
-body.device-desktop .todo-item:hover .add-tag-to-item,
-body.device-desktop .add-tag-to-item:focus-visible {
-  opacity: 1;
-}
-
 /* В настройках на ПК кнопки действий тега мягко подсвечиваются при наведении */
 body.device-desktop .settings-tag-actions {
   opacity: 0.65;
@@ -1038,3 +1028,46 @@ body.device-desktop .sidebar-badge.has-overdue {
 body.device-desktop .header-search:focus-within {
   width: 280px;
 }
+
+/* v1.11.0 — Панель действий карточки плавно проявляется в правом нижнем углу без смещения тегов */
+body.device-desktop .todo-footer-row .todo-actions {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+body.device-desktop .todo-item:hover .todo-footer-row .todo-actions,
+body.device-desktop .todo-item:focus-within .todo-footer-row .todo-actions,
+body.device-desktop .todo-item.is-editing .todo-footer-row .todo-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Более спокойные, лёгкие карточки на ПК без тяжёлых контрастных рамок */
+body.device-desktop .todo-item {
+  border-color: color-mix(in srgb, var(--border) 56%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, var(--bg));
+  padding: 13px 17px;
+}
+
+body.device-desktop .todo-text {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  cursor: text;
+  border-radius: 9px;
+  padding: 5px 10px;
+  margin: -5px -10px;
+  transition: color 0.16s ease, background 0.15s ease;
+}
+
+body.device-desktop .todo-text:hover {
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+}
+
+body.device-desktop .todo-item:hover {
+  background: var(--surface-hover);
+  border-color: color-mix(in srgb, var(--border) 95%, transparent);
+}
+
+

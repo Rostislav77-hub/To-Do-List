@@ -89,9 +89,11 @@ const DataStore = {
     }
   },
 
-  async createTodo(text, tagIds, dueDate, priority, isGuest, userId) {
+  async createTodo(text, tagIds, dueDate, priority, isGuest, userId, dueTime = null) {
     const cleanTagIds = Array.isArray(tagIds) ? tagIds.filter(Boolean) : (tagIds ? [tagIds] : []);
     const cleanPriority = window.PriorityService ? window.PriorityService.normalize(priority) : (priority ?? null);
+    const cleanDueDate = dueDate || null;
+    const cleanDueTime = cleanDueDate && window.DateService ? window.DateService.normalizeTime(dueTime) : null;
     const payload = {
       text,
       done: false,
@@ -104,7 +106,8 @@ const DataStore = {
       pinned: false,
       priority: cleanPriority,
       order: null,
-      due_date: dueDate || null
+      due_date: cleanDueDate,
+      due_time: cleanDueTime
     };
 
     if (isGuest || !hasCloud || !userId) {
@@ -285,7 +288,7 @@ const filterBtns = document.querySelectorAll(".filter-btn");
 const navBtns = document.querySelectorAll(".nav-btn");
 const pageTasks = document.getElementById("page-tasks");
 const pageSettings = document.getElementById("page-settings");
-const themeBtns = document.querySelectorAll(".theme-btn");
+const themeBtns = document.querySelectorAll(".theme-btn[data-theme]");
 const settingsLogoutBtn = document.getElementById("settings-logout-btn");
 const forgotPasswordBtn = document.getElementById("forgot-password-btn");
 const resetPasswordModal = document.getElementById("reset-password-modal");
@@ -338,6 +341,7 @@ let filterState = window.FilterEngine.createState();
 let composerTagIds = [];
 let composerTagsDirty = false;
 let composerDueDate = null;
+let composerDueTime = null;
 let composerDueDirty = false;
 let composerPriority = null;
 
@@ -345,7 +349,10 @@ let activeTab = "login";
 let currentUser = null;
 let isGuest = false;
 let savedLoginEmail = "";
-let visibleCount = 10;
+let visibleCount = 25;
+const recentlyCompletedIds = new Set();
+const actionUndoStack = [];
+let isApplyingUndo = false;
 
 let unsubTodos = null;
 let unsubTags = null;
@@ -362,7 +369,7 @@ const popoverSidebarSideBtn = document.getElementById("popover-sidebar-side-btn"
 const popoverSidebarSideLabel = document.getElementById("popover-sidebar-side-label");
 const popoverHotkeysBtn = document.getElementById("popover-hotkeys-btn");
 const settingsHotkeysBtn = document.getElementById("settings-hotkeys-btn");
-const sidebarSideOptBtns = document.querySelectorAll(".sidebar-side-opt");
+const sidebarSideOptBtns = document.querySelectorAll(".sidebar-side-opt[data-sidebar-side]");
 const hotkeysModal = document.getElementById("hotkeys-modal");
 const hotkeysCloseBtn = document.getElementById("hotkeys-close-btn");
 
@@ -435,6 +442,107 @@ sidebarSideOptBtns.forEach((btn) => {
   btn.addEventListener("click", () => setSidebarSide(btn.dataset.sidebarSide, true));
 });
 
+// Настройка видимых быстрых кнопок на карточке (Общие настройки -> Внешний вид)
+const cardActionsToggleBtns = document.querySelectorAll(".card-act-toggle");
+function syncCardActionsSettingsUI() {
+  const cfg = window.UserPrefs?.get("cardActions") || { tag: false, note: true, due: false, priority: false };
+  cardActionsToggleBtns.forEach((btn) => {
+    const key = btn.dataset.cardAct;
+    const on = Boolean(cfg[key]);
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", String(on));
+  });
+}
+cardActionsToggleBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.cardAct;
+    if (!key) return;
+    const cur = window.UserPrefs?.get("cardActions") || { tag: false, note: true, due: false, priority: false };
+    const next = { ...cur, [key]: !cur[key] };
+    window.UserPrefs?.set("cardActionsCustomized", true);
+    window.UserPrefs?.set("cardActions", next);
+    syncCardActionsSettingsUI();
+    render();
+  });
+});
+syncCardActionsSettingsUI();
+
+// Настройка режима просрочки сроков (По времени / Мягко / По дате)
+const overdueModeBtns = document.querySelectorAll(".overdue-mode-btn");
+function normalizeOverdueMode(val) {
+  return (val === "time" || val === "soft" || val === "date") ? val : "soft";
+}
+function syncOverdueModeUI() {
+  const cur = normalizeOverdueMode(window.UserPrefs?.get("overdueMode"));
+  overdueModeBtns.forEach((btn) => {
+    const active = btn.dataset.overdueMode === cur;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+overdueModeBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const next = normalizeOverdueMode(btn.dataset.overdueMode);
+    window.UserPrefs?.set("overdueMode", next);
+    syncOverdueModeUI();
+    render();
+  });
+});
+syncOverdueModeUI();
+
+// Настройка расположения закреплённых задач (Полка / Сверху / Внутри дня)
+const pinPlacementBtns = document.querySelectorAll(".pin-placement-btn");
+function normalizePinPlacement(val) {
+  return (val === "top" || val === "per-day" || val === "shelf") ? val : "shelf";
+}
+function syncPinPlacementUI() {
+  const cur = normalizePinPlacement(window.UserPrefs?.get("pinPlacement"));
+  pinPlacementBtns.forEach((btn) => {
+    const active = btn.dataset.pinPlacement === cur;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+pinPlacementBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const next = normalizePinPlacement(btn.dataset.pinPlacement);
+    window.UserPrefs?.set("pinPlacement", next);
+    syncPinPlacementUI();
+    render();
+  });
+});
+syncPinPlacementUI();
+
+// Живое обновление сроков в реальном времени (тик раз в 30 сек + при возврате во вкладку)
+let lastLiveDueSignature = "";
+function computeLiveDueSignature() {
+  const DS = window.DateService;
+  if (!DS) return "";
+  const tKey = DS.todayKey();
+  const mode = DS.getOverdueMode();
+  const statePairs = todos
+    .filter((t) => !t.done && t.due_date)
+    .map((t) => `${t.id}:${DS.getDueInfo(t.due_date, false, t.due_time).state}`)
+    .sort()
+    .join(",");
+  return `${tKey}|${mode}|${statePairs}`;
+}
+function checkLiveDueStatus() {
+  if (appScreen.classList.contains("hidden")) return;
+  if (window.TaskUI?.isEditing?.()) return;
+  const sig = computeLiveDueSignature();
+  if (lastLiveDueSignature && sig !== lastLiveDueSignature) {
+    lastLiveDueSignature = sig;
+    render();
+  } else {
+    lastLiveDueSignature = sig;
+  }
+}
+setInterval(checkLiveDueStatus, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") checkLiveDueStatus();
+});
+
 // Ресайз боковой панели мышкой за внутреннюю границу (работает всегда:
 // сужение за порог сворачивает панель в Mini-Rail, вытягивание — разворачивает обратно,
 // двойной клик сбрасывает ширину на стандартную)
@@ -504,6 +612,7 @@ if (sidebarResizeHandle) {
 }
 
 function goHome() {
+  recentlyCompletedIds.clear();
   closeProfilePopover();
   closeSortPopover();
   window.TagUI?.closePopover();
@@ -519,7 +628,7 @@ function goHome() {
   }
   syncComposerInheritedTags(true);
   syncComposerInheritedDue(true);
-  visibleCount = 10;
+  visibleCount = 25;
 
   if (activePage !== "tasks") {
     showPage("tasks", { skipHistory: true });
@@ -606,17 +715,18 @@ popoverChangelogBtn?.addEventListener("click", () => {
 });
 
 function applyTheme(theme) {
+  const validTheme = (theme === "dark" || theme === "light" || theme === "system") ? theme : "dark";
   const root = document.documentElement;
-  let actualTheme = theme;
+  let actualTheme = validTheme;
 
-  if (theme === "system") {
+  if (validTheme === "system") {
     const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     actualTheme = dark ? "dark" : "light";
   }
   root.setAttribute("data-theme", actualTheme);
 
-  themeBtns.forEach(b => b.classList.toggle("active", b.dataset.theme === theme));
-  localStorage.setItem("theme", theme);
+  themeBtns.forEach(b => b.classList.toggle("active", b.dataset.theme === validTheme));
+  localStorage.setItem("theme", validTheme);
 
   document.querySelectorAll(".icon-sun").forEach(el => {
     el.classList.toggle("hidden", actualTheme !== "dark");
@@ -915,6 +1025,7 @@ function showAuth() {
   composerTagIds = [];
   composerTagsDirty = false;
   composerDueDate = null;
+  composerDueTime = null;
   composerDueDirty = false;
   composerPriority = null;
   filterState = window.FilterEngine.createState();
@@ -922,9 +1033,12 @@ function showAuth() {
   if (mobileSearchInput) mobileSearchInput.value = "";
   mobileSearchBar?.classList.add("hidden");
   syncSearchControlsUI();
+  recentlyCompletedIds.clear();
+  actionUndoStack.length = 0;
   window.HistoryManager?.reset();
   window.TagUI.closePopover();
   window.TagUI.closeModal(true);
+  window.TaskModalUI?.close(true);
   window.DatePickerUI?.closePopover();
   window.PriorityUI?.closePopover();
   window.TaskUI.resetState();
@@ -1399,6 +1513,7 @@ function syncComposerInheritedTags(force = false) {
 function syncComposerInheritedDue(force = false) {
   if (!force && composerDueDirty) return;
   composerDueDate = filterState.status === "today" ? window.DateService.todayKey() : null;
+  composerDueTime = null;
   composerDueDirty = false;
   window.DatePickerUI?.renderComposerDueButton();
 }
@@ -1419,7 +1534,7 @@ function setSearchQuery(value, source = "desktop") {
   if (source !== "mobile" && mobileSearchInput && mobileSearchInput.value !== value) {
     mobileSearchInput.value = value;
   }
-  visibleCount = 10;
+  visibleCount = 25;
   syncSearchControlsUI();
   render();
 }
@@ -1655,6 +1770,9 @@ async function insertTodo(rawText, options = {}) {
   const dueToAttach = isBoardQuickAdd
     ? (options.dueDate || null)
     : (composerDueDate || null);
+  const dueTimeToAttach = isBoardQuickAdd
+    ? (options.dueTime || null)
+    : (dueToAttach ? (composerDueTime || null) : null);
   const priorityToAttach = isBoardQuickAdd
     ? (options.priority ?? prioExtracted.priority ?? null)
     : (composerPriority ?? prioExtracted.priority ?? null);
@@ -1667,7 +1785,7 @@ async function insertTodo(rawText, options = {}) {
     window.PriorityUI?.renderComposerButton();
   }
 
-  const created = await DataStore.createTodo(cleanText, combinedIds, dueToAttach, priorityToAttach, isGuest, currentUser?.uid);
+  const created = await DataStore.createTodo(cleanText, combinedIds, dueToAttach, priorityToAttach, isGuest, currentUser?.uid, dueTimeToAttach);
   if (created?.id) {
     window.TaskUI.markJustCreated(created.id);
     if (isGuest) {
@@ -1735,7 +1853,9 @@ function closeSortPopover() {
 
 function renderSortPopover() {
   if (!sortPopoverEl) return;
-  sortPopoverEl.innerHTML = SORT_OPTIONS.map((opt) => {
+  const curPin = normalizePinPlacement(window.UserPrefs?.get("pinPlacement"));
+
+  const sortOptionsHtml = SORT_OPTIONS.map((opt) => {
     const active = opt.id === currentSortBy;
     return `
       <button class="sort-option ${active ? "active" : ""}" data-sort-id="${opt.id}" type="button" role="option" aria-selected="${String(active)}">
@@ -1750,6 +1870,20 @@ function renderSortPopover() {
     `;
   }).join("");
 
+  const pinSectionHtml = `
+    <div class="sort-popover-divider" role="separator"></div>
+    <div class="sort-pin-section">
+      <span class="sort-pin-label">Закреплённые</span>
+      <div class="sort-pin-segmented" role="radiogroup" aria-label="Вид закреплённых задач">
+        <button class="sort-pin-opt ${curPin === "shelf" ? "active" : ""}" data-sort-pin="shelf" type="button" aria-pressed="${String(curPin === "shelf")}">Полка</button>
+        <button class="sort-pin-opt ${curPin === "top" ? "active" : ""}" data-sort-pin="top" type="button" aria-pressed="${String(curPin === "top")}">Сверху</button>
+        <button class="sort-pin-opt ${curPin === "per-day" ? "active" : ""}" data-sort-pin="per-day" type="button" aria-pressed="${String(curPin === "per-day")}">В дне</button>
+      </div>
+    </div>
+  `;
+
+  sortPopoverEl.innerHTML = `${sortOptionsHtml}${pinSectionHtml}`;
+
   sortPopoverEl.querySelectorAll("[data-sort-id]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1757,6 +1891,21 @@ function renderSortPopover() {
       window.UserPrefs?.set("sortBy", currentSortBy);
       syncSortTriggerUI();
       closeSortPopover();
+      render();
+    });
+  });
+
+  sortPopoverEl.querySelectorAll("[data-sort-pin]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const next = normalizePinPlacement(btn.dataset.sortPin);
+      window.UserPrefs?.set("pinPlacement", next);
+      syncPinPlacementUI();
+      sortPopoverEl.querySelectorAll("[data-sort-pin]").forEach((el) => {
+        const isActive = el.dataset.sortPin === next;
+        el.classList.toggle("active", isActive);
+        el.setAttribute("aria-pressed", String(isActive));
+      });
       render();
     });
   });
@@ -1808,9 +1957,17 @@ document.addEventListener("pointerdown", (e) => {
 window.addEventListener("resize", closeSortPopover);
 syncSortTriggerUI();
 
-function applySortOrder(listItems, status) {
+function applySortOrder(listItems, status, softDoneIds = null) {
+  const isEffDone = (t) => Boolean(t.done) && !(softDoneIds && softDoneIds.has(t.id));
+
+  // Чтобы недавно выполненная задача не прыгала вниз, временно сортируем её на исходной позиции
+  const sortSource = softDoneIds && softDoneIds.size > 0
+    ? listItems.map((t) => (softDoneIds.has(t.id) ? { ...t, done: false } : t))
+    : listItems;
+
+  const rawById = new Map(listItems.map((t) => [t.id, t]));
   const baseSorted = window.PriorityService
-    ? window.PriorityService.sortTodos(listItems, status)
+    ? window.PriorityService.sortTodos(sortSource, status).map((t) => rawById.get(t.id) || t)
     : listItems.slice();
 
   if (currentSortBy === "default") return baseSorted;
@@ -1825,8 +1982,10 @@ function applySortOrder(listItems, status) {
   };
 
   return baseSorted.slice().sort((a, b) => {
-    if (Boolean(a.done) !== Boolean(b.done)) return a.done ? 1 : -1;
-    if (!a.done && Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+    const aDone = isEffDone(a);
+    const bDone = isEffDone(b);
+    if (aDone !== bDone) return aDone ? 1 : -1;
+    if (!aDone && Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
 
     if (currentSortBy === "priority") {
       const diff = getPrioRank(a) - getPrioRank(b);
@@ -1840,6 +1999,13 @@ function applySortOrder(listItems, status) {
         if (!da) return 1;
         if (!db) return -1;
         return da < db ? -1 : 1;
+      }
+      const ta = a.due_time || "";
+      const tb = b.due_time || "";
+      if (ta !== tb) {
+        if (!ta) return 1;
+        if (!tb) return -1;
+        return ta < tb ? -1 : 1;
       }
       const pd = getPrioRank(a) - getPrioRank(b);
       return pd !== 0 ? pd : getCreatedMs(b) - getCreatedMs(a);
@@ -1860,17 +2026,35 @@ function applySortOrder(listItems, status) {
 function render() {
   const excluded = window.TaskUI.getPendingDeleteIds();
   const stats = window.FilterEngine.getStats(todos, tags, excluded);
-  const rawVisible = window.FilterEngine.getVisibleTodos(todos, filterState, stats.validIdSet, excluded, tags);
-  const visible = applySortOrder(rawVisible, filterState.status);
+
+  // Мягкое выполнение на месте: задачи, закрытые на текущей вкладке, остаются зачёркнутыми
+  // на своих позициях до переключения вкладки (в Доске и Месяце работают свои секции)
+  const isVisualUpcoming = Boolean(
+    window.BoardUI?.isBoardActive(filterState.status) ||
+    window.BoardUI?.isMonthActive(filterState.status)
+  );
+  const useSoftDone = recentlyCompletedIds.size > 0 && filterState.status !== "done" && !isVisualUpcoming;
+  const todoById = useSoftDone ? new Map(todos.map((t) => [t.id, t])) : null;
+  const filterSource = useSoftDone
+    ? todos.map((t) => (recentlyCompletedIds.has(t.id) ? { ...t, done: false } : t))
+    : todos;
+
+  const rawFiltered = window.FilterEngine.getVisibleTodos(filterSource, filterState, stats.validIdSet, excluded, tags);
+  const rawVisible = useSoftDone ? rawFiltered.map((t) => todoById.get(t.id) || t) : rawFiltered;
+  const visible = applySortOrder(rawVisible, filterState.status, useSoftDone ? recentlyCompletedIds : null);
 
   statTotal.textContent = stats.total;
   statDone.textContent = stats.done;
   statLeft.textContent = stats.left;
 
   if (sidebarCountToday) {
+    const hasLiveOverdue = stats.overdueCount > 0 || todos.some((t) =>
+      !t.done && !excluded.has(t.id) && t.due_date && window.DateService?.isOverdue(t.due_date, t.due_time)
+    );
     sidebarCountToday.textContent = stats.todayCount;
-    sidebarCountToday.classList.toggle("has-overdue", stats.overdueCount > 0);
+    sidebarCountToday.classList.toggle("has-overdue", hasLiveOverdue);
   }
+  lastLiveDueSignature = computeLiveDueSignature();
   if (sidebarCountUpcoming) sidebarCountUpcoming.textContent = stats.upcomingCount;
   if (sidebarCountAll) sidebarCountAll.textContent = stats.total;
   if (sidebarCountDone) sidebarCountDone.textContent = stats.done;
@@ -1904,6 +2088,7 @@ function render() {
       if (list.children.length > 0) list.innerHTML = "";
       window.BoardUI.renderBoard(visible, stats.validIdSet, completedScheduled);
       window.TaskUI.syncScrollShadow();
+      window.TaskModalUI?.refresh?.();
       window.HistoryManager?.sync();
       return;
     }
@@ -1913,6 +2098,7 @@ function render() {
     if (list.children.length > 0) list.innerHTML = "";
     window.CalendarUI?.renderMonth(visible, stats.validIdSet, completedScheduled);
     window.TaskUI.syncScrollShadow();
+    window.TaskModalUI?.refresh?.();
     window.HistoryManager?.sync();
     return;
   }
@@ -1969,6 +2155,7 @@ function render() {
     });
     list.appendChild(li);
     window.TaskUI.syncScrollShadow();
+    window.TaskModalUI?.refresh?.();
     window.HistoryManager?.sync();
     return;
   }
@@ -2002,13 +2189,83 @@ function render() {
     });
   }
 
-  window.TaskUI.syncList(list, shown, stats.validIdSet, loadMoreNode);
+  let groupMode = "created";
+  if (filterState.status === "today") {
+    groupMode = "today";
+  } else if (filterState.status === "upcoming") {
+    groupMode = "upcoming";
+  } else if (filterState.status === "done") {
+    groupMode = "done";
+  } else if (currentSortBy === "due") {
+    groupMode = "due";
+  }
+
+  window.TaskUI.syncList(list, shown, stats.validIdSet, loadMoreNode, {
+    groupMode,
+    sortBy: currentSortBy,
+    softDoneIds: useSoftDone ? recentlyCompletedIds : null
+  });
 
   window.TaskUI.syncScrollShadow();
+  window.TaskModalUI?.refresh?.();
   window.HistoryManager?.sync();
 }
 
-async function updateTodoFields(todoId, fields) {
+function pushActionUndo(entry) {
+  if (isApplyingUndo || !entry) return;
+  actionUndoStack.push(entry);
+  if (actionUndoStack.length > 20) actionUndoStack.shift();
+}
+
+async function performGlobalUndo() {
+  // 1. Если активно отложенное удаление — сначала отменяем его
+  if (window.TaskUI?.hasPendingDelete?.()) {
+    window.TaskUI.undoDelete();
+    return true;
+  }
+
+  // 2. Иначе откатываем последнее изменение задачи (выполнение, закреп, срок, приоритет, теги, текст)
+  while (actionUndoStack.length > 0) {
+    const entry = actionUndoStack.pop();
+    const current = todos.find((t) => t.id === entry.todoId);
+    if (!current) continue;
+
+    isApplyingUndo = true;
+    try {
+      if (entry.prev && entry.prev.done === false) {
+        recentlyCompletedIds.delete(entry.todoId);
+      } else if (entry.prev && entry.prev.done === true && filterState.status !== "done") {
+        recentlyCompletedIds.add(entry.todoId);
+      }
+      await updateTodoFields(entry.todoId, entry.prev);
+    } finally {
+      isApplyingUndo = false;
+    }
+
+    window.TaskUI?.showInfoToast?.(entry.label || "Действие отменено");
+    return true;
+  }
+  return false;
+}
+
+async function updateTodoFields(todoId, fields, undoLabel = null) {
+  const existing = todos.find((t) => t.id === todoId);
+  if (existing && !isApplyingUndo) {
+    const prev = {};
+    let changed = false;
+    Object.keys(fields).forEach((k) => {
+      if (k === "updated_at") return;
+      const oldVal = existing[k] ?? null;
+      const newVal = fields[k] ?? null;
+      if (JSON.stringify(oldVal) !== JSON.stringify(newVal)) {
+        prev[k] = Array.isArray(oldVal) ? oldVal.slice() : oldVal;
+        changed = true;
+      }
+    });
+    if (changed) {
+      pushActionUndo({ todoId, prev, label: undoLabel || "Изменение отменено" });
+    }
+  }
   todos = todos.map(t => t.id === todoId ? { ...t, ...fields } : t);
   render();
   await DataStore.updateTodo(todoId, fields, isGuest, todos, currentUser?.uid);
@@ -2041,11 +2298,25 @@ async function addTodo() {
 async function toggleDone(todo) {
   const nowDone = !todo.done;
   const doneAt = nowDone ? new Date().toISOString() : null;
-  await updateTodoFields(todo.id, { done: nowDone, done_at: doneAt });
+  if (nowDone) {
+    if (filterState.status !== "done") recentlyCompletedIds.add(todo.id);
+  } else {
+    recentlyCompletedIds.delete(todo.id);
+  }
+  await updateTodoFields(
+    todo.id,
+    { done: nowDone, done_at: doneAt },
+    nowDone ? "Выполнение отменено" : "Возврат в активные отменён"
+  );
 }
 
 async function togglePin(todo) {
-  await updateTodoFields(todo.id, { pinned: !todo.pinned });
+  const nextPinned = !todo.pinned;
+  await updateTodoFields(
+    todo.id,
+    { pinned: nextPinned },
+    nextPinned ? "Закрепление отменено" : "Открепление отменено"
+  );
 }
 
 async function commitDeleteTodo(id) {
@@ -2074,9 +2345,12 @@ function updateFilterUI() {
 
 filterBtns.forEach(btn => {
   btn.addEventListener("click", () => {
+    if (filterState.status !== btn.dataset.filter || activePage !== "tasks") {
+      recentlyCompletedIds.clear();
+    }
     filterState.status = btn.dataset.filter;
     syncComposerInheritedDue(true);
-    visibleCount = 10;
+    visibleCount = 25;
     if (activePage !== "tasks") {
       showPage("tasks", { skipHistory: true });
     } else {
@@ -2090,7 +2364,7 @@ filterBtns.forEach(btn => {
 document.getElementById("clear-tag-filter-btn")?.addEventListener("click", () => {
   window.FilterEngine.clearTagFilters(filterState);
   syncComposerInheritedTags(true);
-  visibleCount = 10;
+  visibleCount = 25;
   render();
   window.HistoryManager?.push();
 });
@@ -2103,7 +2377,8 @@ function isAnyModalOpen() {
     !document.getElementById("tag-modal")?.classList.contains("hidden") ||
     !document.getElementById("changelog-modal")?.classList.contains("hidden") ||
     !pwaManageModal?.classList.contains("hidden") ||
-    !hotkeysModal?.classList.contains("hidden")
+    !hotkeysModal?.classList.contains("hidden") ||
+    Boolean(window.TaskModalUI?.isOpen?.())
   );
 }
 
@@ -2126,9 +2401,12 @@ function focusSearchInput() {
 }
 
 function navigateToStatusFilter(nextStatus) {
+  if (filterState.status !== nextStatus || activePage !== "tasks") {
+    recentlyCompletedIds.clear();
+  }
   filterState.status = nextStatus;
   syncComposerInheritedDue(true);
-  visibleCount = 10;
+  visibleCount = 25;
   if (activePage !== "tasks") {
     showPage("tasks", { skipHistory: true });
   } else {
@@ -2193,7 +2471,15 @@ function handleLayeredEscape() {
     return;
   }
 
-  // Слой 5: открытые модальные окна
+  // Слой 5: открытые модальные окна (сначала закрываем верхнюю — теги поверх задачи)
+  if (!document.getElementById("tag-modal")?.classList.contains("hidden")) {
+    window.TagUI.closeModal(false);
+    return;
+  }
+  if (window.TaskModalUI?.isOpen?.()) {
+    window.TaskModalUI.close(false);
+    return;
+  }
   if (hotkeysModal && !hotkeysModal.classList.contains("hidden")) {
     closeHotkeysModal(false);
     return;
@@ -2234,6 +2520,9 @@ window.HotkeyManager?.init({
     switch (actionId) {
       case "search":
         focusSearchInput();
+        return true;
+      case "undo":
+        performGlobalUndo();
         return true;
       case "newTask":
         if (activePage !== "tasks") showPage("tasks");
@@ -2378,17 +2667,33 @@ mobileSearchClearBtn?.addEventListener("click", () => {
 });
 syncSearchControlsUI();
 
-// Подключение модуля сроков (DatePickerUI)
+// Подключение модуля сроков и времени (DatePickerUI)
 window.DatePickerUI.init({
   getTodos: () => todos,
   getComposerDueDate: () => composerDueDate,
-  setComposerDueDate: (dateKey, userEdited = false) => {
+  getComposerDueTime: () => composerDueTime,
+  setComposerDueDate: (dateKey, userEdited = false, timeVal = undefined) => {
     composerDueDate = dateKey || null;
+    if (!composerDueDate) {
+      composerDueTime = null;
+    } else if (timeVal !== undefined) {
+      composerDueTime = window.DateService?.normalizeTime(timeVal) || null;
+    }
     if (userEdited) composerDueDirty = true;
     window.DatePickerUI.renderComposerDueButton();
   },
-  onUpdateTodoDueDate: async (todoId, dateKey) => {
-    await updateTodoFields(todoId, { due_date: dateKey || null });
+  onUpdateTodoDueDate: async (todoId, dateKey, timeVal = undefined) => {
+    const cleanDate = dateKey || null;
+    const patch = {
+      due_date: cleanDate,
+      updated_at: new Date().toISOString()
+    };
+    if (!cleanDate) {
+      patch.due_time = null;
+    } else if (timeVal !== undefined) {
+      patch.due_time = window.DateService?.normalizeTime(timeVal) || null;
+    }
+    await updateTodoFields(todoId, patch);
   }
 });
 
@@ -2469,6 +2774,9 @@ function getActiveHistoryModal() {
   if (!document.getElementById("tag-modal")?.classList.contains("hidden")) {
     return { type: "tag", editId: window.TagUI.getEditingTagId?.() || null };
   }
+  if (window.TaskModalUI?.isOpen?.()) {
+    return { type: "task", todoId: window.TaskModalUI.getOpenTodoId?.() || null };
+  }
   return null;
 }
 
@@ -2503,6 +2811,7 @@ window.HistoryManager.init({
 
     // Восстанавливаем фильтры (очищая теги, если какой-то успели удалить)
     const validIds = new Set(tags.map((t) => t.id));
+    if (filterState.status !== (snap.status || "active")) recentlyCompletedIds.clear();
     filterState.status = snap.status || "active";
     filterState.tagIds = Array.isArray(snap.tagIds)
       ? snap.tagIds.filter((id) => validIds.has(id))
@@ -2511,7 +2820,7 @@ window.HistoryManager.init({
 
     syncComposerInheritedTags(true);
     syncComposerInheritedDue(true);
-    visibleCount = 10;
+    visibleCount = 25;
 
     showPage(snap.page === "settings" ? "settings" : "tasks", { skipHistory: true });
     render();
@@ -2521,6 +2830,7 @@ window.HistoryManager.init({
     if (modalType !== "changelog") UpdateManager.closeChangelogModal(true);
     if (modalType !== "pwa-manage") closePwaManageModal(true);
     if (modalType !== "hotkeys") closeHotkeysModal(true);
+    if (modalType !== "task") window.TaskModalUI?.close?.(true);
     if (modalType !== "tag") window.TagUI.closeModal(true);
 
     if (modalType === "changelog") {
@@ -2529,6 +2839,8 @@ window.HistoryManager.init({
       openPwaManageModal(true);
     } else if (modalType === "hotkeys") {
       openHotkeysModal(true);
+    } else if (modalType === "task" && snap.modal?.todoId) {
+      window.TaskModalUI?.open?.(snap.modal.todoId, { fromHistory: true });
     } else if (modalType === "tag") {
       const editId = snap.modal?.editId || null;
       if (!editId || validIds.has(editId)) {
@@ -2545,8 +2857,25 @@ window.TaskUI.init({
   onRequestRender: () => render(),
   onToggleDone: (todo) => toggleDone(todo),
   onTogglePin: (todo) => togglePin(todo),
+  onPinPlacementChange: (nextMode) => {
+    window.UserPrefs?.set("pinPlacement", normalizePinPlacement(nextMode));
+    syncPinPlacementUI();
+    render();
+  },
   onUpdateTodo: (todoId, fields) => updateTodoFields(todoId, fields),
+  onOpenTaskModal: (todoId, opts) => window.TaskModalUI?.open?.(todoId, opts),
   onCommitDelete: (id) => commitDeleteTodo(id)
+});
+
+// Подключение окна «Настройка задачи» (TaskModalUI)
+window.TaskModalUI?.init({
+  getTags: () => tags,
+  getTodos: () => todos,
+  onToggleDone: (todo) => toggleDone(todo),
+  onTogglePin: (todo) => togglePin(todo),
+  onUpdateTodo: (todoId, fields) => updateTodoFields(todoId, fields),
+  onUpdateTodoTags: (todoId, nextIds) => updateTodoTags(todoId, nextIds),
+  onRequestDelete: (todoId) => window.TaskUI.requestSoftDeleteById(todoId)
 });
 
 // ==========================================
@@ -2567,7 +2896,7 @@ window.TagUI.init({
   onToggleTagFilter: (tagId, additive) => {
     window.FilterEngine.toggleTag(filterState, tagId, additive);
     syncComposerInheritedTags(true);
-    visibleCount = 10;
+    visibleCount = 25;
     if (activePage !== "tasks") showPage("tasks", { skipHistory: true });
     render();
     window.HistoryManager?.push();
@@ -2576,7 +2905,7 @@ window.TagUI.init({
   onRemoveTagFilter: (tagId) => {
     window.FilterEngine.removeTagFilter(filterState, tagId);
     syncComposerInheritedTags(true);
-    visibleCount = 10;
+    visibleCount = 25;
     render();
     window.HistoryManager?.push();
   },
@@ -2584,7 +2913,7 @@ window.TagUI.init({
   onToggleUntaggedFilter: () => {
     window.FilterEngine.toggleUntagged(filterState);
     syncComposerInheritedTags(true);
-    visibleCount = 10;
+    visibleCount = 25;
     if (activePage !== "tasks") showPage("tasks", { skipHistory: true });
     render();
     window.HistoryManager?.push();
@@ -2601,6 +2930,18 @@ window.TagUI.init({
         tags = tags.map(t => t.id === editId ? { ...t, ...saved } : t);
       } else if (!tags.some(t => t.id === saved.id)) {
         tags = [...tags, saved];
+        // Если тег создан прямо из окна «Настройка задачи», сразу вешаем его на эту задачу
+        const openTodoId = window.TaskModalUI?.getOpenTodoId?.();
+        if (openTodoId) {
+          const openTodo = todos.find((t) => t.id === openTodoId);
+          if (openTodo) {
+            const curIds = window.TagService.getTodoTagIds(openTodo);
+            if (!curIds.includes(saved.id) && curIds.length < window.TagService.MAX_TAGS_PER_TODO) {
+              await updateTodoTags(openTodoId, [...curIds, saved.id]);
+              return saved;
+            }
+          }
+        }
       }
       render();
     }
@@ -2625,8 +2966,19 @@ window.TagUI.init({
 // 10. УМНОЕ АВТООБНОВЛЕНИЕ PWA И «ЧТО НОВОГО» (UpdateManager)
 // ==========================================
 const UpdateManager = {
-  FALLBACK_VERSION: "1.10.1",
+  FALLBACK_VERSION: "1.11.0",
   FALLBACK_CHANGELOG: [
+    {
+      version: "1.11.0",
+      date: "02.01.2027",
+      title: "Настройка задачи, живые сроки со временем, ветки дней и быстрое редактирование",
+      items: [
+        "Добавлено отдельное окно «Настройка задачи»: название, заметка со ссылками, срок и время, приоритет, теги, закреп и полные метаданные.",
+        "В сроках появился выбор точного времени (ЧЧ:ММ + пресеты), снятие даты повторным кликом и живое отслеживание просрочки в реальном времени с тремя режимами в Настройках: По времени, Мягко (жёлтый бейдж до полуночи) или По дате.",
+        "Во всех списках задачи разложены по цветным веткам-таймлайнам по дням (с адаптированной палитрой для тёмной и светлой тем) и тремя режимами закреплённых задач: компактная полка-навигатор сверху с переходом к дню, отдельный блок сверху или только внутри своего дня.",
+        "Прямо на карточке доступны быстрое редактирование названия и заметки, сворачивание длинных текстов (до 600 символов), кнопка тегов, мягкое выполнение на месте до смены вкладки, отмена по Ctrl+Z и настройка быстрых кнопок карточки."
+      ]
+    },
     {
       version: "1.10.1",
       date: "01.01.2027",

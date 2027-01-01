@@ -470,7 +470,7 @@
                     class="composer-input"
                     rows="1"
                     aria-label="Добавить задачу"
-                    maxlength="240"
+                    maxlength="600"
                     autocomplete="off"
                   ></textarea>
                 </div>
@@ -660,10 +660,53 @@
 
                   <div class="settings-card-divider desktop-only"></div>
 
+                  <div class="settings-row settings-row-card-actions desktop-only">
+                    <div class="settings-row-info">
+                      <span class="settings-row-title">Кнопки на карточке</span>
+                      <span class="settings-row-desc">Дополнительные действия при наведении (Закреп, Настройки и Удаление закреплены постоянно)</span>
+                    </div>
+                    <div class="card-actions-toggles" id="card-actions-toggles" role="group" aria-label="Быстрые кнопки на карточке">
+                      <button class="card-act-toggle" data-card-act="tag" type="button">Тег</button>
+                      <button class="card-act-toggle" data-card-act="note" type="button">Заметка</button>
+                      <button class="card-act-toggle" data-card-act="due" type="button">Срок</button>
+                      <button class="card-act-toggle" data-card-act="priority" type="button">Приоритет</button>
+                    </div>
+                  </div>
+
+                  <div class="settings-card-divider"></div>
+
+                  <div class="settings-row">
+                    <div class="settings-row-info">
+                      <span class="settings-row-title">Просрочка сроков</span>
+                      <span class="settings-row-desc">По времени — сразу красная, Мягко — жёлтая до полуночи и красная завтра, По дате — только после полуночи</span>
+                    </div>
+                    <div class="sidebar-side-segmented overdue-mode-segmented" role="radiogroup" aria-label="Режим просрочки сроков">
+                      <button class="sidebar-side-opt overdue-mode-btn" data-overdue-mode="time" type="button">По времени</button>
+                      <button class="sidebar-side-opt overdue-mode-btn" data-overdue-mode="soft" type="button">Мягко</button>
+                      <button class="sidebar-side-opt overdue-mode-btn" data-overdue-mode="date" type="button">По дате</button>
+                    </div>
+                  </div>
+
+                  <div class="settings-card-divider"></div>
+
+                  <div class="settings-row">
+                    <div class="settings-row-info">
+                      <span class="settings-row-title">Закреплённые задачи</span>
+                      <span class="settings-row-desc">Полка-навигатор сверху + карточки в своих днях, отдельный блок сверху или только внутри дня</span>
+                    </div>
+                    <div class="sidebar-side-segmented pin-placement-segmented" role="radiogroup" aria-label="Расположение закреплённых задач">
+                      <button class="sidebar-side-opt pin-placement-btn" data-pin-placement="shelf" type="button">Полка</button>
+                      <button class="sidebar-side-opt pin-placement-btn" data-pin-placement="top" type="button">Сверху</button>
+                      <button class="sidebar-side-opt pin-placement-btn" data-pin-placement="per-day" type="button">Внутри дня</button>
+                    </div>
+                  </div>
+
+                  <div class="settings-card-divider desktop-only"></div>
+
                   <div class="settings-row desktop-only">
                     <div class="settings-row-info">
                       <span class="settings-row-title">Горячие клавиши</span>
-                      <span class="settings-row-desc">Быстрое управление с клавиатуры (переназначение скоро)</span>
+                      <span class="settings-row-desc">Быстрое управление с клавиатуры (включая Ctrl+Z)</span>
                     </div>
                     <button class="settings-outline-btn" id="settings-hotkeys-btn" type="button">
                       <span>Показать</span>
@@ -784,7 +827,7 @@
                       <div class="settings-row-info">
                         <div class="version-title-line">
                           <span class="settings-row-title">Версия приложения</span>
-                          <span class="version-pill" id="app-version-badge">v1.10.1</span>
+                          <span class="version-pill" id="app-version-badge">v1.11.0</span>
                           <button class="changelog-link-btn" id="open-changelog-btn" type="button">Что нового</button>
                         </div>
                         <span class="settings-row-desc" id="update-status-desc">Проверка обновлений выполняется автоматически</span>
@@ -1001,7 +1044,7 @@
           <p class="eyebrow" style="margin-bottom:4px">История версий</p>
           <h2 class="modal-title" style="text-align:left">Что нового</h2>
         </div>
-        <span class="version-pill" id="changelog-current-pill">v1.10.1</span>
+        <span class="version-pill" id="changelog-current-pill">v1.11.0</span>
       </div>
       <div class="changelog-list" id="changelog-list"></div>
       <button class="modal-close-btn" id="changelog-close-btn" type="button">Закрыть</button>
@@ -1048,6 +1091,25 @@
       </button>
     </div>
     <div class="date-cal-grid" id="date-cal-grid"></div>
+    <div class="date-popover-divider"></div>
+    <div class="date-time-section">
+      <div class="date-time-row">
+        <span class="date-time-label">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15.5 14"></polyline>
+          </svg>
+          <span>Время</span>
+        </span>
+        <div class="date-time-input-wrap">
+          <input type="time" id="date-time-input" class="date-time-input" aria-label="Время срока"/>
+          <button class="date-time-clear hidden" id="date-time-clear" type="button" title="Убрать время" aria-label="Убрать время">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="date-time-presets" id="date-time-presets"></div>
+    </div>
     <div class="date-popover-footer">
       <button class="date-popover-clear hidden" id="date-popover-clear" type="button">Убрать срок</button>
     </div>
@@ -1061,6 +1123,88 @@
 
   <!-- Плавающий поповер сортировки задач -->
   <div class="sort-popover hidden" id="sort-popover" role="listbox" aria-label="Сортировка задач"></div>
+
+  <!-- Модальное окно «Настройка задачи» (v1.11.0) -->
+  <div class="modal-overlay hidden" id="task-settings-modal">
+    <div class="modal-card task-modal-card" id="task-modal-card" role="dialog" aria-modal="true" aria-label="Настройка задачи">
+      <div class="tm-header">
+        <button class="tm-done-toggle" id="tm-done-btn" type="button">
+          <span class="tm-done-check" aria-hidden="true">
+            <svg width="10" height="8" viewBox="0 0 11 9" fill="none"><path d="M1 4l3.5 3.5L10 1" stroke="#0f0e17" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span id="tm-done-label">Активная</span>
+        </button>
+
+        <div class="tm-header-actions">
+          <button class="tm-icon-btn" id="tm-pin-btn" type="button" title="Закрепить наверху" aria-label="Закрепить">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+          </button>
+          <button class="tm-icon-btn danger" id="tm-delete-btn" type="button" title="Удалить задачу" aria-label="Удалить задачу">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          </button>
+          <button class="modal-icon-close" id="tm-close-btn" type="button" title="Закрыть (Esc)" aria-label="Закрыть">
+            <svg width="16" height="16" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+              <path d="M2.5 2.5l10 10M12.5 2.5l-10 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="tm-scroll-body">
+        <textarea class="tm-title-input" id="tm-title-input" rows="1" maxlength="600" placeholder="Название задачи" aria-label="Название задачи"></textarea>
+
+        <div class="tm-note-block">
+          <label class="tm-section-label" for="tm-note-input">Заметка</label>
+          <textarea class="tm-note-input" id="tm-note-input" rows="2" maxlength="2000" placeholder="Добавьте подробности, подпункты или ссылки…"></textarea>
+          <div class="tm-note-links hidden" id="tm-note-links"></div>
+        </div>
+
+        <div class="tm-props-card">
+          <div class="tm-prop-row">
+            <span class="tm-prop-label">Срок</span>
+            <div class="tm-prop-control tm-due-control">
+              <button class="tm-due-trigger" id="tm-due-trigger" type="button">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span id="tm-due-label">Выбрать дату</span>
+              </button>
+              <div class="tm-quick-row" id="tm-due-quick"></div>
+            </div>
+          </div>
+
+          <div class="tm-prop-divider"></div>
+
+          <div class="tm-prop-row">
+            <span class="tm-prop-label">Время</span>
+            <div class="tm-prop-control tm-time-control">
+              <div class="date-time-input-wrap">
+                <input type="time" id="tm-time-input" class="date-time-input" aria-label="Время срока задачи"/>
+                <button class="date-time-clear hidden" id="tm-time-clear" type="button" title="Убрать время" aria-label="Убрать время">
+                  <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </button>
+              </div>
+              <div class="tm-quick-row" id="tm-time-presets"></div>
+            </div>
+          </div>
+
+          <div class="tm-prop-divider"></div>
+
+          <div class="tm-prop-row">
+            <span class="tm-prop-label">Приоритет</span>
+            <div class="tm-prop-control tm-priority-row" id="tm-priority-row"></div>
+          </div>
+
+          <div class="tm-prop-divider"></div>
+
+          <div class="tm-prop-row tm-prop-row-tags">
+            <span class="tm-prop-label">Теги</span>
+            <div class="tm-prop-control tm-tags-row" id="tm-tags-row"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tm-meta-footer" id="tm-meta-footer"></div>
+    </div>
+  </div>
 
   <!-- Модальное окно шпаргалки по горячим клавишам -->
   <div class="modal-overlay hidden" id="hotkeys-modal">
@@ -1135,6 +1279,7 @@
   <script src="js/filters.js"></script>
   <script src="js/tag-ui.js"></script>
   <script src="js/tasks.js"></script>
+  <script src="js/task-modal.js"></script>
   <script src="js/board.js"></script>
   <script src="js/calendar.js"></script>
   <script src="script.js"></script>
