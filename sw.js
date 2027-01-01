@@ -1,4 +1,9 @@
-const CACHE = 'todo-v50';
+const CACHE = 'todo-v1.11.0';
+const IS_LOCAL_DEV =
+  self.location.hostname === 'localhost' ||
+  self.location.hostname === '127.0.0.1' ||
+  self.location.hostname.startsWith('192.168.') ||
+  self.location.hostname.endsWith('.local');
 const APP_SHELL = [
   './',
   './index.html',
@@ -13,6 +18,7 @@ const APP_SHELL = [
   './js/filters.js',
   './js/tag-ui.js',
   './js/tasks.js',
+  './js/task-modal.js',
   './js/board.js',
   './js/calendar.js',
   './script.js',
@@ -130,6 +136,13 @@ self.addEventListener('fetch', (e) => {
 
   // Не кэшируем сторонние запросы (Firebase Auth / Firestore / шрифты)
   if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // В локальной разработке (localhost / 127.0.0.1 / LAN 192.168.*) не держим кэш SW,
+  // чтобы правки подхватывались сразу по обычному F5 без накрутки версии кэша
+  if (IS_LOCAL_DEV) {
+    e.respondWith(fetch(e.request, { cache: 'no-store' }));
     return;
   }
 
