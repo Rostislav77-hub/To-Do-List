@@ -1,8 +1,27 @@
-# OS Files
-.DS_Store
-Thumbs.db
+# Локальные правила и ТЗ для AI-агента (Antigravity)
+AGENT_RULES.md
+*_SPEC.md
+.antigravity/
+.gemini/
 
-# VS Code
+# Настройки редакторов и IDE
 .vscode/
-tempCodeRunnerFile.js
-*tempCodeRunnerFile*
+.idea/
+
+# Временные архивы, бэкапы и логи
+*.zip
+*.bak
+*.tmp
+*.log
+
+# Локальные переменные и кэш Firebase CLI (на будущее)
+.env
+.env.local
+.firebase/
+firebase-debug.log*
+
+# Системный мусор Windows / macOS / Linux
+Thumbs.db
+Desktop.ini
+.DS_Store
+*~
